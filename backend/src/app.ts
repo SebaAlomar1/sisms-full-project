@@ -45,7 +45,7 @@ export function createExpressApp(deps: AppDependencies, existingApp?: Express): 
   app.use("/api/dashboard", createDashboardRouter(deps.dashboardService));
   app.use(
     "/api/system",
-    createSystemRouter(deps.dashboardService, deps.notificationRepository)
+    createSystemRouter(deps.dashboardService, deps.notificationRepository, deps.slaPolicyService)
   );
 
   app.use(errorMiddleware);

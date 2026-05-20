@@ -64,10 +64,10 @@ export function AdminLayout() {
             <Users className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
             {t("admin.navUsers")}
           </NavLink>
-          <div className={`${navLink} cursor-not-allowed opacity-50`} title={t("tech.comingSoon")} aria-disabled="true">
+          <NavLink to="/admin/sla" className={({ isActive }) => `${navLink} ${isActive ? navLinkActive : ""}`}>
             <Settings className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
             {t("admin.navSla")}
-          </div>
+          </NavLink>
           <NavLink to="/admin/kb/approval" className={({ isActive }) => `${navLink} ${isActive ? navLinkActive : ""}`}>
             <BookMarked className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
             {t("admin.navKb")}
@@ -97,6 +97,7 @@ export function AdminLayout() {
             <button
               type="button"
               className={logoutBtn}
+              aria-label={t("employee.logout")}
               onClick={() => dispatch(logout())}
             >
               <LogOut className="h-4 w-4" aria-hidden />

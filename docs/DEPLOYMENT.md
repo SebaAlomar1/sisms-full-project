@@ -28,7 +28,17 @@ npm run start -w backend
 - WebSocket: Socket.IO on the same port (path `/socket.io`)
 - SLA escalation: `node-cron` runs every minute in the API process
 
-For production at scale, consider a **dedicated worker** that only runs `SlaEscalationProcessor` (extract from `index.ts`) so API replicas do not duplicate cron work.
+### SLA escalation worker (recommended in production)
+
+```bash
+# API replicas — disable in-process cron
+SLA_CRON_IN_API=false
+
+# One or more worker processes
+npm run worker:sla -w backend
+```
+
+Policy hours and escalation limits are stored in PostgreSQL table `sla_policy` (editable at `/admin/sla`).
 
 ## Frontend
 
@@ -56,9 +66,17 @@ Default URL: `postgresql://sisms:sisms@localhost:5432/sisms`
 
 GitHub Actions workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 
-- Installs dependencies
-- Runs Prisma migrate deploy against a service Postgres
-- `npm run lint`, `npm run test`, `npm run build`
+- **build-and-test:** migrate, seed, lint, unit/integration tests, build
+- **e2e:** Playwright critical flow (report → assign → status + admin SLA settings save)
+
+Local E2E (API + UI must be reachable):
+
+```bash
+npm run test:e2e:install
+npm run dev:backend   # terminal 1
+npm run dev:frontend  # terminal 2
+npm run test:e2e
+```
 
 ## Secrets & security checklist
 

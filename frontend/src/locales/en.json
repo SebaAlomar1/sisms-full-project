@@ -1,6 +1,8 @@
 {
   "common": {
-    "skipToMain": "Skip to main content"
+    "skipToMain": "Skip to main content",
+    "yes": "Yes",
+    "no": "No"
   },
   "nav": {
     "home": "Home",
@@ -226,7 +228,34 @@
     "attachmentsPick": "Choose file to upload",
     "attachmentsView": "Open",
     "attachmentsDownload": "Download",
-    "attachmentsReadOnly": "You can view attachments but cannot add files to this incident."
+    "attachmentsReadOnly": "You can view attachments but cannot add files to this incident.",
+    "slaTitle": "SLA",
+    "slaNone": "No SLA record for this incident.",
+    "slaDue": "Due date",
+    "slaOverdue": "Overdue",
+    "slaEscalationLevel": "Escalation level",
+    "slaEscalated": "Escalated",
+    "slaLastEscalation": "Last escalation",
+    "slaBreachedHint": "This incident has breached or been escalated under SLA policy."
+  },
+  "adminSla": {
+    "title": "SLA settings",
+    "lead": "Configure resolution time targets by priority and escalation rules for overdue incidents.",
+    "existingNote": "Changes apply to new incidents and to the escalation job. Existing due dates are not recalculated automatically.",
+    "loading": "Loading policy…",
+    "error": "Could not load SLA policy. {{message}}",
+    "resolutionHours": "Resolution target (hours)",
+    "hoursHigh": "High priority",
+    "hoursMedium": "Medium priority",
+    "hoursLow": "Low priority",
+    "escalation": "Escalation",
+    "maxLevels": "Max escalation levels",
+    "cooldown": "Cooldown between steps (hours)",
+    "save": "Save settings",
+    "saving": "Saving…",
+    "saved": "SLA policy saved.",
+    "saveError": "Save failed: {{message}}",
+    "lastUpdated": "Last updated: {{time}}"
   },
   "report": {
     "title": "Report an issue",

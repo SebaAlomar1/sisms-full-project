@@ -22,9 +22,14 @@ function main() {
   createExpressApp(deps, app);
   registerSocketServer(io);
 
-  cron.schedule("* * * * *", () => {
-    void deps.slaEscalationProcessor.runOnce();
-  });
+  if (env.SLA_CRON_IN_API) {
+    cron.schedule("* * * * *", () => {
+      void deps.slaEscalationProcessor.runOnce();
+    });
+    console.log("SLA escalation cron enabled in API process");
+  } else {
+    console.log("SLA escalation cron disabled in API (use worker:sla)");
+  }
 
   httpServer.listen(env.PORT, () => {
     console.log(`SISMS API listening on port ${env.PORT}`);

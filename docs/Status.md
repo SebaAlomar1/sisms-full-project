@@ -42,16 +42,15 @@
 
 | Item | Notes |
 |------|--------|
-| **SLA settings UI** | Admin nav item still **disabled** (“coming soon”). SLA due dates are computed in `SlaService` from priority; escalation uses env vars + cron — no admin CRUD screen. |
+| ~~**SLA settings UI**~~ | Done: `/admin/sla`, `GET/PATCH /api/system/sla-policy`, DB `sla_policy` singleton. |
 | ~~**Incident file attachments (UI)**~~ | Done: list/upload/view on incident detail (`GET/POST /api/incidents/:id/attachments`, static `/uploads`). |
 | ~~**Socket.IO (frontend)**~~ | Done: `SocketProvider`, `useIncidentRealtime`, `useNotificationRealtime` in role layouts. |
 | **Full employee user admin** | Only **technician** provisioning in admin UI (by design). |
 
-### 1.3 Missing or not evidenced in codebase
+### 1.3 Optional follow-ups
 
-- **SLA policy configuration UI** (optional product scope; intentionally deferred).
-- **Full E2E** (Playwright/Cypress) for login → incident → status flow.
-- **Dedicated SLA worker process** in production (cron currently runs in API process).
+- **Full employee user admin** — only technician provisioning in admin UI (by design).
+- **Recalculate SLA due dates** when admin changes policy hours (today: new incidents only).
 
 ---
 
@@ -221,6 +220,8 @@ Base URL is environment-dependent (e.g. Vite dev proxy to backend `PORT`, defaul
 | `GET` | `/dashboard` | Admin | Org-wide KPIs, technician performance, chart series. |
 | `GET` | `/notifications` | Authenticated | Unread notifications for user. |
 | `PATCH` | `/notifications/:id/read` | Authenticated | Mark notification read. |
+| `GET` | `/sla-policy` | Admin | Read org SLA hours + escalation policy (`sla_policy` row). |
+| `PATCH` | `/sla-policy` | Admin | Update SLA policy (cached ~30s on server). |
 
 ### 5.7 Other HTTP surfaces
 
@@ -245,7 +246,11 @@ Base URL is environment-dependent (e.g. Vite dev proxy to backend `PORT`, defaul
 | `/tech` | Technician | Dashboard + KPIs + charts (scoped). |
 | `/tech/incidents`, `/tech/incidents/:id` | Technician | Assigned incidents. |
 | `/admin` | Admin | Analytics, KPIs, charts, notifications. |
-| `/admin/incidents`, `/admin/incidents/:id` | Admin | All incidents. |
+| `/admin/sla` | Admin | SLA policy settings (hours by priority, escalation ladder). |
+| `/admin/incidents`, `/admin/incidents/:id` | Admin | All incidents; detail shows **SLA panel** + assignment. |
+| `/admin/technicians`, `/admin/technicians/new` | Admin | Technician list + create. |
+| `/admin/kb/approval` | Admin | Publish KB drafts. |
+| `/tech/kb/draft` | Technician | Submit KB draft. |
 
 Unknown paths redirect to `/`.
 
@@ -285,15 +290,12 @@ Unknown paths redirect to `/`.
 
 ## 8. Next steps (recommended)
 
-1. ~~**Admin UI completion**~~ — Done: technicians, KB approval (SLA nav still placeholder).
-2. ~~**Technician KB workspace**~~ — Done: `/tech/kb/draft`.
-3. ~~**Incident assignment UX**~~ — Done: admin incident detail picker.
-4. ~~**Bundle size**~~ — Done: lazy-loaded `DashboardCharts` / Recharts chunk.
-5. ~~**Documentation & ops**~~ — Done: root [`README.md`](../README.md).
-6. **QA** — Role-matrix integration tests (visitor vs each role) for critical APIs and redirects (`GuestRoute`, `ProtectedRoute`).
-7. ~~**Incident attachments UI**~~ — Done.
-8. **Optional: SLA overview (read-only)** — Display per-incident SLA due date / escalation on admin incident detail without full settings CRUD.
-9. **Optional: Socket.IO client** — Subscribe to `incident:updated` on detail pages for live refresh.
+1. ~~**Admin SLA settings**~~ — Done: `/admin/sla`, `sla_policy` table, API + worker uses DB policy.
+2. ~~**Per-incident SLA panel**~~ — Done: `IncidentSlaPanel` on incident detail.
+3. ~~**SLA worker**~~ — Done: `npm run worker:sla -w backend`, `SLA_CRON_IN_API=false` in production.
+4. ~~**E2E**~~ — Done: `e2e/critical-flow.spec.ts`, CI `e2e` job.
+5. **QA** — Broader role-matrix integration tests beyond current smoke tests.
+6. **Optional** — Recalculate existing incident due dates when SLA policy changes.
 
 ---
 

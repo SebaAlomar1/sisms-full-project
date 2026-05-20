@@ -51,7 +51,9 @@ npm run dev:frontend
 | `npm run lint` | ESLint both packages |
 | `npm run test` | Vitest (backend + frontend) |
 
-Backend-only: `npm run prisma:generate -w backend`, `npm run prisma:migrate -w backend`, `npm run prisma:seed -w backend`.
+Backend-only: `npm run prisma:generate -w backend`, `npm run prisma:migrate -w backend`, `npm run prisma:seed -w backend`, `npm run worker:sla -w backend`.
+
+E2E (requires API + DB running): `npm run test:e2e:install` then `npm run test:e2e`.
 
 ## Environment variables
 
@@ -66,8 +68,7 @@ Copy [`.env.example`](.env.example) to `backend/.env`.
 | `NODE_ENV` | No | `development` \| `production` \| `test` |
 | `CORS_ORIGINS` | No | Comma-separated allowed origins |
 | `AI_PROVIDER` | No | `stub` or `enhanced` (no external API) |
-| `SLA_MAX_ESCALATION_LEVELS` | No | Max escalation ladder steps (default `3`) |
-| `SLA_ESCALATION_COOLDOWN_HOURS` | No | Hours between escalations (default `24`) |
+| `SLA_CRON_IN_API` | No | `true` (default) runs escalation in API; `false` when using `worker:sla` |
 
 Frontend optional: copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL` only if not using the Vite dev proxy.
 
@@ -86,7 +87,7 @@ docs/        Status.md — feature and API overview
 | Visitor | `/`, `/kb` | KB search, login/register |
 | Employee | `/employee` | Report incidents, my tickets, scoped dashboard |
 | Technician | `/tech` | Assigned incidents, KB drafts |
-| Admin | `/admin` | All incidents, assign technicians, analytics, KB approval, user management |
+| Admin | `/admin` | All incidents, assign technicians, analytics, **SLA settings** (`/admin/sla`), KB approval, technician management |
 
 Detailed progress and API list: [`docs/Status.md`](docs/Status.md).
 

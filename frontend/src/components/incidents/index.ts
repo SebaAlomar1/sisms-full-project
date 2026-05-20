@@ -1,2 +1,4 @@
 export { IncidentAttachments } from "./IncidentAttachments";
 export type { IncidentAttachmentsProps } from "./IncidentAttachments";
+export { IncidentSlaPanel } from "./IncidentSlaPanel";
+export type { IncidentSla } from "./IncidentSlaPanel";

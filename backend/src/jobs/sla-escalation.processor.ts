@@ -2,6 +2,7 @@ import { SlaRepository } from "../repositories/sla.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import { AuditService } from "../services/audit.service.js";
 import { NotificationService } from "../services/notification.service.js";
+import type { SlaPolicyService } from "../services/sla-policy.service.js";
 
 export class SlaEscalationProcessor {
   constructor(
@@ -9,15 +10,15 @@ export class SlaEscalationProcessor {
     private readonly users: UserRepository,
     private readonly notifications: NotificationService,
     private readonly audit: AuditService,
-    private readonly maxEscalationLevel: number,
-    private readonly cooldownHours: number
+    private readonly policy: SlaPolicyService
   ) {}
 
   async runOnce(now: Date = new Date()): Promise<void> {
-    const cooldownMs = this.cooldownHours * 60 * 60 * 1000;
+    const { maxEscalationLevel, cooldownHours } = await this.policy.escalationConfig();
+    const cooldownMs = cooldownHours * 60 * 60 * 1000;
     const eligible = await this.sla.findEligibleForEscalation({
       now,
-      maxEscalationLevel: this.maxEscalationLevel,
+      maxEscalationLevel,
       cooldownMs,
     });
     if (eligible.length === 0) return;

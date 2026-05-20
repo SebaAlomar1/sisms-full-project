@@ -10,10 +10,11 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().default("http://localhost:5173,http://127.0.0.1:5173"),
   /** `stub` = basic keyword rules; `enhanced` = richer heuristics (no external API). */
   AI_PROVIDER: z.enum(["stub", "enhanced"]).default("stub"),
-  /** Stop escalating after this many steps (each step requires due breach + cooldown). */
-  SLA_MAX_ESCALATION_LEVELS: z.coerce.number().int().min(1).max(10).default(3),
-  /** Minimum hours between escalation steps for the same incident SLA row. */
-  SLA_ESCALATION_COOLDOWN_HOURS: z.coerce.number().min(1).max(168).default(24),
+  /** When `false`, API process does not run SLA cron (use worker:sla instead). Escalation policy lives in DB `sla_policy`. */
+  SLA_CRON_IN_API: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
 });
 
 export type Env = z.infer<typeof envSchema>;

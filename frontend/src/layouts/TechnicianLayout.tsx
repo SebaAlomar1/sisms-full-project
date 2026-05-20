@@ -86,6 +86,7 @@ export function TechnicianLayout() {
             <button
               type="button"
               className={logoutBtn}
+              aria-label={t("employee.logout")}
               onClick={() => dispatch(logout())}
             >
               <LogOut className="h-4 w-4" aria-hidden />

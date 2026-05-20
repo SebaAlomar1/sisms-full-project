@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, ListChecks, MessageSquare, UserCog } from "lucide-react";
-import { IncidentAttachments } from "../../components/incidents";
+import { IncidentAttachments, IncidentSlaPanel, type IncidentSla } from "../../components/incidents";
 import { canUploadIncidentAttachments } from "../../utils/incidentAccess";
 import { useAppSelector } from "../../hooks/useAppSelector";
 import {
@@ -198,6 +198,8 @@ function IncidentDetailInner({
         <h2 className={sectionTitle}>{t("incidentDetail.description")}</h2>
         <p className={`mt-2 whitespace-pre-wrap ${bodyText}`}>{String(inc.description)}</p>
       </section>
+
+      <IncidentSlaPanel sla={(inc as { sla?: IncidentSla | null }).sla} />
 
       <IncidentAttachments incidentId={incidentId} canUpload={canUploadAttachments} />
 

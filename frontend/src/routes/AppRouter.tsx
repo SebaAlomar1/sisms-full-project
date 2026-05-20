@@ -16,6 +16,7 @@ import { AdminHomePage } from "../pages/admin/AdminHomePage";
 import { AdminTechniciansListPage } from "../pages/admin/AdminTechniciansListPage";
 import { AdminTechnicianCreatePage } from "../pages/admin/AdminTechnicianCreatePage";
 import { AdminKbApprovalPage } from "../pages/admin/AdminKbApprovalPage";
+import { AdminSlaSettingsPage } from "../pages/admin/AdminSlaSettingsPage";
 import { IncidentsListPage } from "../pages/incidents/IncidentsListPage";
 import { IncidentDetailPage } from "../pages/incidents/IncidentDetailPage";
 import { KnowledgeSearchPage } from "../pages/knowledge/KnowledgeSearchPage";
@@ -59,6 +60,7 @@ export function AppRouter() {
             <Route path="incidents/:id" element={<IncidentDetailPage listPath="/admin/incidents" adminIncidentTools />} />
             <Route path="technicians" element={<AdminTechniciansListPage />} />
             <Route path="technicians/new" element={<AdminTechnicianCreatePage />} />
+            <Route path="sla" element={<AdminSlaSettingsPage />} />
             <Route path="kb/approval" element={<AdminKbApprovalPage />} />
           </Route>
         </Route>

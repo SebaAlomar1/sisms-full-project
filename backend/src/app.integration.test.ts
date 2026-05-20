@@ -16,4 +16,9 @@ describe("Express app", () => {
     const res = await request(app).get("/api/incidents");
     expect(res.status).toBe(401);
   });
+
+  it("GET /api/system/sla-policy without auth returns 401", async () => {
+    const res = await request(app).get("/api/system/sla-policy");
+    expect(res.status).toBe(401);
+  });
 });

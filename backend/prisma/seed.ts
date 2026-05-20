@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
+  await prisma.slaPolicy.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.comment.deleteMany();
@@ -13,7 +14,19 @@ async function main() {
   await prisma.incident.deleteMany();
   await prisma.knowledgeBase.deleteMany();
   await prisma.category.deleteMany();
+  await prisma.slaPolicy.deleteMany();
   await prisma.user.deleteMany();
+
+  await prisma.slaPolicy.create({
+    data: {
+      id: 1,
+      hoursHigh: 24,
+      hoursMedium: 72,
+      hoursLow: 168,
+      maxEscalationLevels: 3,
+      cooldownHours: 24,
+    },
+  });
 
   const passwordHash = await bcrypt.hash("Password123!", 10);
 
@@ -99,6 +112,19 @@ async function main() {
       escalationLevel: 0,
       isEscalated: false,
     },
+  });
+
+  await prisma.slaPolicy.upsert({
+    where: { id: 1 },
+    create: {
+      id: 1,
+      hoursHigh: 24,
+      hoursMedium: 72,
+      hoursLow: 168,
+      maxEscalationLevels: 3,
+      cooldownHours: 24,
+    },
+    update: {},
   });
 
   await prisma.aiAnalysis.create({

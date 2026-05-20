@@ -157,6 +157,19 @@ model SlaManagement {
   @@map("sla_management")
 }
 
+/** Singleton (id = 1): org-wide SLA hours and escalation policy. */
+model SlaPolicy {
+  id                    Int      @id @default(1)
+  hoursHigh             Int      @default(24) @map("hours_high")
+  hoursMedium           Int      @default(72) @map("hours_medium")
+  hoursLow              Int      @default(168) @map("hours_low")
+  maxEscalationLevels   Int      @default(3) @map("max_escalation_levels")
+  cooldownHours         Int      @default(24) @map("cooldown_hours")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@map("sla_policy")
+}
+
 model AiAnalysis {
   id                  Int      @id @default(autoincrement())
   incidentId          Int      @unique @map("incident_id")

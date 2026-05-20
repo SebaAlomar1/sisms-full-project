@@ -6,6 +6,7 @@ import { CommentRepository } from "../repositories/comment.repository.js";
 import { AttachmentRepository } from "../repositories/attachment.repository.js";
 import { KnowledgeBaseRepository } from "../repositories/knowledge-base.repository.js";
 import { SlaRepository } from "../repositories/sla.repository.js";
+import { SlaPolicyRepository } from "../repositories/sla-policy.repository.js";
 import { AiAnalysisRepository } from "../repositories/ai-analysis.repository.js";
 import { AuditLogRepository } from "../repositories/audit-log.repository.js";
 import { NotificationRepository } from "../repositories/notification.repository.js";
@@ -21,6 +22,7 @@ import { AuthService } from "../services/auth.service.js";
 import { UserService } from "../services/user.service.js";
 import { AiAnalysisService } from "../services/ai-analysis.service.js";
 import { SlaService } from "../services/sla.service.js";
+import { SlaPolicyService } from "../services/sla-policy.service.js";
 import { DashboardService } from "../services/dashboard.service.js";
 import { IncidentService } from "../services/incident.service.js";
 import { CommentService } from "../services/comment.service.js";
@@ -38,6 +40,7 @@ export interface AppDependencies {
   knowledgeBaseService: KnowledgeBaseService;
   dashboardService: DashboardService;
   notificationRepository: NotificationRepository;
+  slaPolicyService: SlaPolicyService;
   slaEscalationProcessor: SlaEscalationProcessor;
 }
 
@@ -50,6 +53,7 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
   const attachmentRepo = new AttachmentRepository();
   const knowledgeRepo = new KnowledgeBaseRepository();
   const slaRepo = new SlaRepository();
+  const slaPolicyRepo = new SlaPolicyRepository();
   const aiRepo = new AiAnalysisRepository();
   const auditLogRepo = new AuditLogRepository();
   const notificationRepo = new NotificationRepository();
@@ -64,6 +68,7 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
   const notificationService = new NotificationService(notificationRepo, realtime);
   const authService = new AuthService(userRepo);
   const userService = new UserService(userRepo);
+  const slaPolicyService = new SlaPolicyService(slaPolicyRepo);
   const aiAnalysisService = new AiAnalysisService(
     aiRepo,
     categoryRepo,
@@ -71,15 +76,14 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
     knowledgeRepo,
     aiProvider
   );
-  const slaService = new SlaService(slaRepo);
+  const slaService = new SlaService(slaRepo, slaPolicyService);
   const dashboardService = new DashboardService(analyticsRepo);
   const slaEscalationProcessor = new SlaEscalationProcessor(
     slaRepo,
     userRepo,
     notificationService,
     auditService,
-    env.SLA_MAX_ESCALATION_LEVELS,
-    env.SLA_ESCALATION_COOLDOWN_HOURS
+    slaPolicyService
   );
   const attachmentService = new AttachmentService(attachmentRepo, incidentRepo, storage, auditService);
   const commentService = new CommentService(
@@ -110,6 +114,7 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
     knowledgeBaseService,
     dashboardService,
     notificationRepository: notificationRepo,
+    slaPolicyService,
     slaEscalationProcessor,
   };
 }
