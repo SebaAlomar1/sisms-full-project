@@ -1,0 +1,45 @@
+import { SlaRepository } from "../repositories/sla.repository.js";
+import { UserRepository } from "../repositories/user.repository.js";
+import { AuditService } from "../services/audit.service.js";
+import { NotificationService } from "../services/notification.service.js";
+
+export class SlaEscalationProcessor {
+  constructor(
+    private readonly sla: SlaRepository,
+    private readonly users: UserRepository,
+    private readonly notifications: NotificationService,
+    private readonly audit: AuditService,
+    private readonly maxEscalationLevel: number,
+    private readonly cooldownHours: number
+  ) {}
+
+  async runOnce(now: Date = new Date()): Promise<void> {
+    const cooldownMs = this.cooldownHours * 60 * 60 * 1000;
+    const eligible = await this.sla.findEligibleForEscalation({
+      now,
+      maxEscalationLevel: this.maxEscalationLevel,
+      cooldownMs,
+    });
+    if (eligible.length === 0) return;
+
+    const adminIds = await this.users.listIdsByRole("ADMIN");
+    const actorId = adminIds[0];
+
+    for (const row of eligible) {
+      const nextLevel = row.escalationLevel + 1;
+      await this.sla.applyEscalationStep(row.id, nextLevel, now);
+      const incident = row.incident;
+      if (actorId) {
+        await this.audit.logIncidentAction(
+          incident.id,
+          actorId,
+          "ESCALATION",
+          String(row.escalationLevel),
+          String(nextLevel)
+        );
+      }
+      const message = `SLA breach: incident #${incident.id} exceeded due time (escalation level ${nextLevel}).`;
+      await this.notifications.onEscalation(incident, message, adminIds);
+    }
+  }
+}

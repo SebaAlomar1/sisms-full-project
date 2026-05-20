@@ -1,0 +1,53 @@
+import cors from "cors";
+import express, { type Express } from "express";
+import path from "node:path";
+import { getEnv } from "./config/env.js";
+import { resolveCorsOrigins } from "./config/cors.js";
+import { errorMiddleware } from "./middleware/error.middleware.js";
+import type { AppDependencies } from "./bootstrap/container.js";
+import { createAuthRouter } from "./routes/auth.routes.js";
+import { createUsersRouter } from "./routes/users.routes.js";
+import { createIncidentsRouter } from "./routes/incidents.routes.js";
+import { createKnowledgeBaseRouter } from "./routes/knowledge-base.routes.js";
+import { createSystemRouter } from "./routes/system.routes.js";
+import { createDashboardRouter } from "./routes/dashboard.routes.js";
+
+export function createExpressApp(deps: AppDependencies, existingApp?: Express): Express {
+  const app = existingApp ?? express();
+  const corsOrigins = resolveCorsOrigins(getEnv());
+
+  app.use(
+    cors({
+      origin: corsOrigins === true ? true : corsOrigins,
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: "2mb" }));
+
+  app.get("/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  app.use("/uploads", express.static(path.join(process.cwd(), "uploads")));
+
+  app.use("/api/auth", createAuthRouter(deps.authService));
+  app.use("/api/users", createUsersRouter(deps.userService));
+  app.use(
+    "/api/incidents",
+    createIncidentsRouter(
+      deps.incidentService,
+      deps.commentService,
+      deps.attachmentService,
+      deps.userService
+    )
+  );
+  app.use("/api/knowledge-base", createKnowledgeBaseRouter(deps.knowledgeBaseService));
+  app.use("/api/dashboard", createDashboardRouter(deps.dashboardService));
+  app.use(
+    "/api/system",
+    createSystemRouter(deps.dashboardService, deps.notificationRepository)
+  );
+
+  app.use(errorMiddleware);
+  return app;
+}

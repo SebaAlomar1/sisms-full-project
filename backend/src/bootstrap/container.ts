@@ -1,0 +1,115 @@
+import type { Server as SocketServer } from "socket.io";
+import { UserRepository } from "../repositories/user.repository.js";
+import { CategoryRepository } from "../repositories/category.repository.js";
+import { IncidentRepository } from "../repositories/incident.repository.js";
+import { CommentRepository } from "../repositories/comment.repository.js";
+import { AttachmentRepository } from "../repositories/attachment.repository.js";
+import { KnowledgeBaseRepository } from "../repositories/knowledge-base.repository.js";
+import { SlaRepository } from "../repositories/sla.repository.js";
+import { AiAnalysisRepository } from "../repositories/ai-analysis.repository.js";
+import { AuditLogRepository } from "../repositories/audit-log.repository.js";
+import { NotificationRepository } from "../repositories/notification.repository.js";
+import { AnalyticsRepository } from "../repositories/analytics.repository.js";
+import { LocalFileStorage } from "../services/storage/LocalFileStorage.js";
+import { createAiProvider } from "../services/ai/createAiProvider.js";
+import { getEnv } from "../config/env.js";
+import { NoOpRealTimeEmitter } from "../services/realtime/IRealTimeEmitter.js";
+import { SocketIoEmitter } from "../services/realtime/SocketIoEmitter.js";
+import { AuditService } from "../services/audit.service.js";
+import { NotificationService } from "../services/notification.service.js";
+import { AuthService } from "../services/auth.service.js";
+import { UserService } from "../services/user.service.js";
+import { AiAnalysisService } from "../services/ai-analysis.service.js";
+import { SlaService } from "../services/sla.service.js";
+import { DashboardService } from "../services/dashboard.service.js";
+import { IncidentService } from "../services/incident.service.js";
+import { CommentService } from "../services/comment.service.js";
+import { AttachmentService } from "../services/attachment.service.js";
+import { KnowledgeBaseService } from "../services/knowledge-base.service.js";
+import { SlaEscalationProcessor } from "../jobs/sla-escalation.processor.js";
+import path from "node:path";
+
+export interface AppDependencies {
+  authService: AuthService;
+  userService: UserService;
+  incidentService: IncidentService;
+  commentService: CommentService;
+  attachmentService: AttachmentService;
+  knowledgeBaseService: KnowledgeBaseService;
+  dashboardService: DashboardService;
+  notificationRepository: NotificationRepository;
+  slaEscalationProcessor: SlaEscalationProcessor;
+}
+
+export function buildDependencies(io: SocketServer | null): AppDependencies {
+  const env = getEnv();
+  const userRepo = new UserRepository();
+  const categoryRepo = new CategoryRepository();
+  const incidentRepo = new IncidentRepository();
+  const commentRepo = new CommentRepository();
+  const attachmentRepo = new AttachmentRepository();
+  const knowledgeRepo = new KnowledgeBaseRepository();
+  const slaRepo = new SlaRepository();
+  const aiRepo = new AiAnalysisRepository();
+  const auditLogRepo = new AuditLogRepository();
+  const notificationRepo = new NotificationRepository();
+  const analyticsRepo = new AnalyticsRepository();
+
+  const realtime = io ? new SocketIoEmitter(io) : new NoOpRealTimeEmitter();
+  const uploadsRoot = path.join(process.cwd(), "uploads");
+  const storage = new LocalFileStorage(uploadsRoot);
+  const aiProvider = createAiProvider(env);
+
+  const auditService = new AuditService(auditLogRepo);
+  const notificationService = new NotificationService(notificationRepo, realtime);
+  const authService = new AuthService(userRepo);
+  const userService = new UserService(userRepo);
+  const aiAnalysisService = new AiAnalysisService(
+    aiRepo,
+    categoryRepo,
+    incidentRepo,
+    knowledgeRepo,
+    aiProvider
+  );
+  const slaService = new SlaService(slaRepo);
+  const dashboardService = new DashboardService(analyticsRepo);
+  const slaEscalationProcessor = new SlaEscalationProcessor(
+    slaRepo,
+    userRepo,
+    notificationService,
+    auditService,
+    env.SLA_MAX_ESCALATION_LEVELS,
+    env.SLA_ESCALATION_COOLDOWN_HOURS
+  );
+  const attachmentService = new AttachmentService(attachmentRepo, incidentRepo, storage, auditService);
+  const commentService = new CommentService(
+    commentRepo,
+    incidentRepo,
+    auditService,
+    notificationService,
+    realtime
+  );
+  const knowledgeBaseService = new KnowledgeBaseService(knowledgeRepo, categoryRepo);
+  const incidentService = new IncidentService(
+    incidentRepo,
+    commentRepo,
+    auditLogRepo,
+    aiAnalysisService,
+    slaService,
+    auditService,
+    notificationService,
+    realtime
+  );
+
+  return {
+    authService,
+    userService,
+    incidentService,
+    commentService,
+    attachmentService,
+    knowledgeBaseService,
+    dashboardService,
+    notificationRepository: notificationRepo,
+    slaEscalationProcessor,
+  };
+}

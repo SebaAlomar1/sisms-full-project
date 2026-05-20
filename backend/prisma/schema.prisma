@@ -1,0 +1,206 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  EMPLOYEE
+  TECHNICIAN
+  ADMIN
+}
+
+enum IncidentPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum IncidentStatus {
+  NEW
+  IN_PROGRESS
+  NEEDS_INFO
+  RESOLVED
+  CLOSED
+}
+
+enum NotificationType {
+  STATUS_CHANGED
+  NEW_COMMENT
+  ESCALATION
+  ASSIGNED
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  fullName      String   @map("full_name")
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  role          Role
+  department    String
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  createdIncidents   Incident[]       @relation("IncidentCreator")
+  assignedIncidents  Incident[]       @relation("IncidentTechnician")
+  comments           Comment[]
+  knowledgeArticles  KnowledgeBase[]  @relation("KbAuthor")
+  auditLogs          AuditLog[]
+  notifications      Notification[]
+
+  @@map("users")
+}
+
+model Category {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String   @db.Text
+  incidents   Incident[]
+  knowledge   KnowledgeBase[]
+  aiAnalyses  AiAnalysis[] @relation("PredictedCategory")
+
+  @@map("categories")
+}
+
+model Incident {
+  id           Int               @id @default(autoincrement())
+  title        String
+  description  String            @db.Text
+  location     String
+  priority     IncidentPriority
+  status       IncidentStatus    @default(NEW)
+  creatorId    String            @map("creator_id") @db.Uuid
+  technicianId String?           @map("technician_id") @db.Uuid
+  categoryId   Int               @map("category_id")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  resolvedAt   DateTime?         @map("resolved_at")
+
+  creator    User   @relation("IncidentCreator", fields: [creatorId], references: [id])
+  technician User?  @relation("IncidentTechnician", fields: [technicianId], references: [id])
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  comments    Comment[]
+  attachments Attachment[]
+  sla         SlaManagement?
+  aiAnalysis  AiAnalysis?
+  auditLogs   AuditLog[]
+  notifications Notification[]
+  referredByDupAnalysis AiAnalysis[] @relation("AiDuplicateOfOriginal")
+
+  @@index([creatorId])
+  @@index([technicianId])
+  @@index([status])
+  @@index([categoryId])
+  @@map("incidents")
+}
+
+model Comment {
+  id          Int      @id @default(autoincrement())
+  incidentId  Int      @map("incident_id")
+  userId      String   @map("user_id") @db.Uuid
+  commentText String   @map("comment_text") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@index([incidentId])
+  @@map("comments")
+}
+
+model Attachment {
+  id         Int      @id @default(autoincrement())
+  incidentId Int      @map("incident_id")
+  filePath   String   @map("file_path")
+  fileType   String   @map("file_type")
+  uploadedAt DateTime @default(now()) @map("uploaded_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([incidentId])
+  @@map("attachments")
+}
+
+model KnowledgeBase {
+  id             Int      @id @default(autoincrement())
+  title          String
+  content        String   @db.Text
+  attachmentsUrl String?  @map("attachments_url")
+  categoryId     Int      @map("category_id")
+  authorId       String   @map("author_id") @db.Uuid
+  isPublished    Boolean  @default(false) @map("is_published")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  category Category @relation(fields: [categoryId], references: [id])
+  author   User     @relation("KbAuthor", fields: [authorId], references: [id])
+  suggestedInAi AiAnalysis[] @relation("SuggestedKb")
+
+  @@index([categoryId])
+  @@index([isPublished])
+  @@map("knowledge_base")
+}
+
+model SlaManagement {
+  id                Int       @id @default(autoincrement())
+  incidentId        Int       @unique @map("incident_id")
+  dueDate           DateTime  @map("due_date")
+  escalationLevel   Int       @default(0) @map("escalation_level")
+  isEscalated       Boolean   @default(false) @map("is_escalated")
+  lastEscalatedAt   DateTime? @map("last_escalated_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+
+  @@index([dueDate])
+  @@map("sla_management")
+}
+
+model AiAnalysis {
+  id                  Int      @id @default(autoincrement())
+  incidentId          Int      @unique @map("incident_id")
+  predictedCategoryId Int      @map("predicted_category_id")
+  confidenceScore     Decimal  @map("confidence_score") @db.Decimal(5, 4)
+  isDuplicateOf       Int?     @map("is_duplicate_of")
+  suggestedKbId       Int?     @map("suggested_kb_id")
+
+  incident            Incident       @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  predictedCategory   Category       @relation("PredictedCategory", fields: [predictedCategoryId], references: [id])
+  duplicateOfOriginal Incident?      @relation("AiDuplicateOfOriginal", fields: [isDuplicateOf], references: [id])
+  suggestedKb         KnowledgeBase? @relation("SuggestedKb", fields: [suggestedKbId], references: [id])
+
+  @@map("ai_analysis")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  incidentId Int      @map("incident_id")
+  actorId    String   @map("actor_id") @db.Uuid
+  action     String
+  oldValue   String?  @map("old_value") @db.Text
+  newValue   String?  @map("new_value") @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  actor    User     @relation(fields: [actorId], references: [id])
+
+  @@index([incidentId])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id         Int              @id @default(autoincrement())
+  userId     String           @map("user_id") @db.Uuid
+  incidentId Int?             @map("incident_id")
+  message    String           @db.Text
+  isRead     Boolean          @default(false) @map("is_read")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  type       NotificationType
+
+  user     User      @relation(fields: [userId], references: [id])
+  incident Incident? @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
