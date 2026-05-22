@@ -8,12 +8,12 @@ export function PublicLayout() {
   const year = new Date().getFullYear();
 
   return (
-    <div className={`flex min-h-screen flex-col ${shell}`}>
+    <div className={`app-mesh flex min-h-screen flex-col ${shell}`}>
       <a href="#main-content" className={skipLink}>
         {t("common.skipToMain")}
       </a>
       <MainNav />
-      <main id="main-content" className="flex-1" tabIndex={-1}>
+      <main id="main-content" className="flex-1 pt-14 sm:pt-16" tabIndex={-1}>
         <Outlet />
       </main>
       <footer className={publicFooter} role="contentinfo">

@@ -12,7 +12,7 @@ import { homePathForRole } from "../utils/authPaths";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Label } from "../components/ui/Label";
-import { authCard, btnLink, mutedText, pageTitleLg, textError } from "../theme/classes";
+import { authCard, authShell, btnLink, card, mutedText, pageTitleLg, textError } from "../theme/classes";
 
 type Form = {
   fullName: string;
@@ -60,7 +60,8 @@ export function RegisterPage() {
   });
 
   return (
-    <div className={authCard}>
+    <div className={authShell}>
+      <div className={`${authCard} ${card} p-6 sm:p-8 shadow-card-hover`}>
       <h1 className={pageTitleLg}>{t("auth.registerTitle")}</h1>
       <p className={`mt-2 ${mutedText}`}>{t("auth.registerHint")}</p>
       <form className="mt-8 space-y-4" onSubmit={onSubmit}>
@@ -96,6 +97,7 @@ export function RegisterPage() {
           {t("auth.backHome")}
         </Link>
       </p>
+      </div>
     </div>
   );
 }

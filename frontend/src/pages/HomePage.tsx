@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { ArrowRight, BookOpen, ClipboardList, LifeBuoy, LayoutDashboard } from "lucide-react";
 import { useAppSelector } from "../hooks/useAppSelector";
 import { homePathForRole } from "../utils/authPaths";
+import { FadeIn } from "../components/motion/FadeIn";
+import { StaggerGrid, StaggerItem } from "../components/motion/StaggerGrid";
 import {
   btnLink,
   btnPrimary,
@@ -24,11 +26,13 @@ export function HomePage() {
   return (
     <div>
       <section className={heroSection}>
-        <div className="mx-auto max-w-3xl text-center">
+        <FadeIn className="mx-auto max-w-3xl text-center">
           <p className={heroBadge}>{t("home.badge")}</p>
-          <h1 className={`mt-4 ${pageTitleLg} text-4xl sm:text-5xl`}>{t("home.title")}</h1>
-          <p className={`mt-6 text-lg ${pageLead}`}>{t("home.subtitle")}</p>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+          <h1 className={`mt-6 ${pageTitleLg}`}>
+            <span className="text-gradient-brand">{t("home.title")}</span>
+          </h1>
+          <p className={`mt-6 text-lg sm:text-xl ${pageLead}`}>{t("home.subtitle")}</p>
+          <div className="mt-12 flex flex-wrap items-center justify-center gap-4">
             {user ? (
               <Link to={dashboardHref} className={btnPrimary}>
                 {t("home.goDashboard")}
@@ -50,36 +54,44 @@ export function HomePage() {
               {t("home.browseKb")}
             </Link>
           </div>
-        </div>
+        </FadeIn>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6" aria-labelledby="features-heading">
-        <h2 id="features-heading" className={`text-center ${sectionTitle} text-2xl`}>
-          {t("home.featuresTitle")}
-        </h2>
-        <ul className="mt-12 grid gap-8 sm:grid-cols-3">
-          <li className={featureCard}>
-            <div className={featureIconWrap("primary")}>
-              <LifeBuoy className="h-6 w-6" aria-hidden />
+      <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6" aria-labelledby="features-heading">
+        <FadeIn delay={0.1}>
+          <h2 id="features-heading" className={`text-center ${sectionTitle} text-2xl sm:text-3xl`}>
+            {t("home.featuresTitle")}
+          </h2>
+        </FadeIn>
+        <StaggerGrid className="mt-14 grid gap-8 sm:grid-cols-3">
+          <StaggerItem>
+            <div className={`group ${featureCard}`}>
+              <div className={featureIconWrap("primary")}>
+                <LifeBuoy className="h-7 w-7" aria-hidden />
+              </div>
+              <h3 className={`mt-5 text-lg font-semibold ${sectionTitle}`}>{t("home.employeeTitle")}</h3>
+              <p className={`mt-2 ${pageLead}`}>{t("home.employeeDesc")}</p>
             </div>
-            <h3 className={`mt-4 text-lg font-medium ${sectionTitle}`}>{t("home.employeeTitle")}</h3>
-            <p className={`mt-2 ${pageLead}`}>{t("home.employeeDesc")}</p>
-          </li>
-          <li className={featureCard}>
-            <div className={featureIconWrap("accent")}>
-              <ClipboardList className="h-6 w-6" aria-hidden />
+          </StaggerItem>
+          <StaggerItem>
+            <div className={`group ${featureCard}`}>
+              <div className={featureIconWrap("accent")}>
+                <ClipboardList className="h-7 w-7" aria-hidden />
+              </div>
+              <h3 className={`mt-5 text-lg font-semibold ${sectionTitle}`}>{t("home.techTitle")}</h3>
+              <p className={`mt-2 ${pageLead}`}>{t("home.techDesc")}</p>
             </div>
-            <h3 className={`mt-4 text-lg font-medium ${sectionTitle}`}>{t("home.techTitle")}</h3>
-            <p className={`mt-2 ${pageLead}`}>{t("home.techDesc")}</p>
-          </li>
-          <li className={featureCard}>
-            <div className={featureIconWrap("secondary")}>
-              <LayoutDashboard className="h-6 w-6" aria-hidden />
+          </StaggerItem>
+          <StaggerItem>
+            <div className={`group ${featureCard}`}>
+              <div className={featureIconWrap("secondary")}>
+                <LayoutDashboard className="h-7 w-7" aria-hidden />
+              </div>
+              <h3 className={`mt-5 text-lg font-semibold ${sectionTitle}`}>{t("home.adminTitle")}</h3>
+              <p className={`mt-2 ${pageLead}`}>{t("home.adminDesc")}</p>
             </div>
-            <h3 className={`mt-4 text-lg font-medium ${sectionTitle}`}>{t("home.adminTitle")}</h3>
-            <p className={`mt-2 ${pageLead}`}>{t("home.adminDesc")}</p>
-          </li>
-        </ul>
+          </StaggerItem>
+        </StaggerGrid>
       </section>
     </div>
   );

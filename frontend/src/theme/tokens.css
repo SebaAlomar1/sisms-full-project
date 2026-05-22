@@ -1,64 +1,105 @@
 /**
- * SISMS design tokens — single source of truth for colors, surfaces, and shadows.
+ * SISMS design tokens — Material You × Fluent × Apple HIG
  * Toggle theme via `html.dark` (see theme.ts + ThemeSync).
  */
 
 :root {
   color-scheme: light;
 
-  /* Brand (fixed across themes) */
-  --primary: #7c3aed;
-  --primary-hover: #6d28d9;
+  /* Brand */
+  --primary: #1a73e8;
+  --primary-hover: #1557b0;
+  --primary-soft: rgb(26 115 232 / 0.12);
   --secondary: #9333ea;
-  --accent: #a855f7;
+  --secondary-hover: #7e22ce;
+  --secondary-soft: rgb(147 51 234 / 0.12);
+  --accent: #0ea5e9;
+  --accent-hover: #0284c7;
+  --accent-soft: rgb(14 165 233 / 0.12);
 
-  /* State (fixed) */
+  /* State */
   --success: #22c55e;
   --warning: #f59e0b;
-  --error: #ef4444;
+  --error: #dc2626;
 
-  /* Light surfaces */
-  --bg-main: #f8fafc;
-  --bg-secondary: #f1f5f9;
+  /* Surfaces — Apple neutral light */
+  --bg-main: #f5f5f7;
+  --bg-secondary: #ebebef;
   --surface: #ffffff;
   --surface-elevated: #ffffff;
-  --border: #e2e8f0;
-  --border-subtle: #f1f5f9;
+  --border: rgb(30 41 59 / 0.1);
+  --border-subtle: rgb(30 41 59 / 0.06);
 
-  /* Light text */
-  --text-main: #0f172a;
+  /* Text */
+  --text-main: #1e293b;
   --text-secondary: #475569;
   --text-muted: #64748b;
 
   /* Focus & overlays */
-  --ring: #7c3aed;
-  --ring-offset: #ffffff;
-  --overlay: rgb(15 23 42 / 0.45);
+  --ring: #1a73e8;
+  --ring-offset: #f5f5f7;
+  --overlay: rgb(30 41 59 / 0.4);
 
-  /* Shadows */
-  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.08);
-  --shadow-card-hover: 0 4px 12px rgb(15 23 42 / 0.1), 0 2px 4px rgb(15 23 42 / 0.06);
-  --shadow-nav: 0 1px 0 rgb(15 23 42 / 0.05);
+  /* Gradients */
+  --gradient-brand: linear-gradient(135deg, #1a73e8 0%, #0ea5e9 50%, #9333ea 100%);
+  --gradient-hero: linear-gradient(
+    165deg,
+    rgb(26 115 232 / 0.14) 0%,
+    rgb(14 165 233 / 0.08) 40%,
+    rgb(245 245 247 / 0) 70%
+  );
+  --gradient-surface: linear-gradient(180deg, #ffffff 0%, #fafafc 100%);
+  --gradient-primary-btn: linear-gradient(135deg, #1a73e8 0%, #0b8fd4 100%);
+  --gradient-sidebar: linear-gradient(180deg, #ffffff 0%, #f8f9fc 100%);
+
+  /* Shadows — soft, layered */
+  --shadow-card: 0 1px 2px rgb(30 41 59 / 0.04), 0 4px 16px rgb(30 41 59 / 0.06);
+  --shadow-card-hover: 0 8px 28px rgb(26 115 232 / 0.12), 0 4px 12px rgb(30 41 59 / 0.08);
+  --shadow-nav: 0 1px 0 rgb(30 41 59 / 0.06), 0 4px 20px rgb(30 41 59 / 0.04);
+  --shadow-modal: 0 24px 48px rgb(30 41 59 / 0.16), 0 8px 16px rgb(30 41 59 / 0.08);
+  --shadow-glow: 0 0 0 1px rgb(26 115 232 / 0.08), 0 8px 32px rgb(26 115 232 / 0.18);
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 250ms;
+  --duration-slow: 400ms;
 }
 
 .dark {
   color-scheme: dark;
 
-  --bg-main: #0f172a;
-  --bg-secondary: #111827;
-  --surface: #1e293b;
-  --surface-elevated: #1e293b;
-  --border: #334155;
-  --border-subtle: #1e293b;
+  --primary-soft: rgb(26 115 232 / 0.2);
+  --secondary-soft: rgb(147 51 234 / 0.2);
+  --accent-soft: rgb(14 165 233 / 0.18);
 
-  --text-main: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  --bg-main: #0f1419;
+  --bg-secondary: #151b23;
+  --surface: #1a222d;
+  --surface-elevated: #212b38;
+  --border: rgb(248 250 252 / 0.08);
+  --border-subtle: rgb(248 250 252 / 0.04);
 
-  --ring-offset: #0f172a;
-  --overlay: rgb(0 0 0 / 0.55);
+  --text-main: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
 
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 1px 3px rgb(0 0 0 / 0.4);
-  --shadow-card-hover: 0 8px 24px rgb(0 0 0 / 0.35), 0 2px 6px rgb(0 0 0 / 0.25);
-  --shadow-nav: 0 1px 0 rgb(0 0 0 / 0.25);
+  --ring-offset: #0f1419;
+  --overlay: rgb(0 0 0 / 0.6);
+
+  --gradient-hero: linear-gradient(
+    165deg,
+    rgb(26 115 232 / 0.22) 0%,
+    rgb(147 51 234 / 0.12) 45%,
+    rgb(15 20 25 / 0) 75%
+  );
+  --gradient-surface: linear-gradient(180deg, #1a222d 0%, #151b23 100%);
+  --gradient-sidebar: linear-gradient(180deg, #1a222d 0%, #151b23 100%);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
+  --shadow-card-hover: 0 12px 32px rgb(26 115 232 / 0.15), 0 4px 12px rgb(0 0 0 / 0.3);
+  --shadow-nav: 0 1px 0 rgb(255 255 255 / 0.06), 0 4px 20px rgb(0 0 0 / 0.35);
+  --shadow-modal: 0 24px 48px rgb(0 0 0 / 0.45), 0 8px 16px rgb(0 0 0 / 0.3);
+  --shadow-glow: 0 0 0 1px rgb(26 115 232 / 0.2), 0 8px 32px rgb(26 115 232 / 0.25);
 }
