@@ -20,19 +20,20 @@ export function useIncidentAttachments(incidentId: number, enabled = true) {
   });
 }
 
+export async function uploadIncidentAttachment(incidentId: number, file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await api.post<IncidentAttachment>(
+    `/api/incidents/${incidentId}/attachments`,
+    form
+  );
+  return data;
+}
+
 export function useUploadIncidentAttachment(incidentId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (file: File) => {
-      const form = new FormData();
-      form.append("file", file);
-      const { data } = await api.post<IncidentAttachment>(
-        `/api/incidents/${incidentId}/attachments`,
-        form,
-        { headers: { "Content-Type": "multipart/form-data" } }
-      );
-      return data;
-    },
+    mutationFn: async (file: File) => uploadIncidentAttachment(incidentId, file),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["incidentAttachments", incidentId] });
       void qc.invalidateQueries({ queryKey: ["incident", incidentId] });

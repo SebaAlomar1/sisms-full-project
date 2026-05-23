@@ -4,25 +4,29 @@ import axios from "axios";
 import type { TFunction } from "i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { motion, useReducedMotion } from "framer-motion";
 import { api } from "../api/axios";
 import { useAppDispatch, useAppSelector } from "../hooks/useAppSelector";
 import { logout, setCredentials } from "../store/authSlice";
 import type { AuthUser } from "../types/auth";
 import { homePathForRole } from "../utils/authPaths";
-import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { Label } from "../components/ui/Label";
 import {
   alertWarning,
-  authCard,
-  authShell,
   btnLink,
   btnSecondary,
-  card,
+  loginCard,
+  loginDemoBox,
+  loginLogoWrap,
+  loginPageShell,
+  loginSubmitBtn,
+  loginSubtitle,
+  loginTitle,
   mutedText,
-  pageTitleLg,
   textError,
 } from "../theme/classes";
+import { fadeUp } from "../theme/motion";
 
 type Form = { email: string; password: string };
 
@@ -30,7 +34,7 @@ const DEMO_PASSWORD = "Password123!";
 
 const DEMO_ACCOUNTS: { email: string; roleKey: string }[] = [
   { email: "admin@sisms.local", roleKey: "admin.usersRole_ADMIN" },
-  { email: "tech@sisms.local", roleKey: "admin.usersRole_TECHNICIAN" },
+  { email: "tech-it@sisms.local", roleKey: "admin.usersRole_TECHNICIAN" },
   { email: "employee@sisms.local", roleKey: "admin.usersRole_EMPLOYEE" },
 ];
 
@@ -56,6 +60,7 @@ export function LoginPage() {
   const dispatch = useAppDispatch();
   const sessionUser = useAppSelector((s) => s.auth.user);
   const sessionToken = useAppSelector((s) => s.auth.token);
+  const reduceMotion = useReducedMotion();
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, setValue, formState } = useForm<Form>({
     defaultValues: { email: "", password: DEMO_PASSWORD },
@@ -87,87 +92,102 @@ export function LoginPage() {
   };
 
   return (
-    <div className={authShell}>
-      <div className={`${authCard} ${card} p-6 sm:p-8 shadow-card-hover`}>
-      <h1 className={pageTitleLg}>{t("auth.loginTitle")}</h1>
+    <div className={loginPageShell}>
+      <motion.div
+        className={`${loginCard} w-full`}
+        initial={reduceMotion ? false : "hidden"}
+        animate={reduceMotion ? false : "visible"}
+        variants={reduceMotion ? undefined : fadeUp}
+        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <div className={loginLogoWrap} aria-hidden>
+          S
+        </div>
+        <h1 className={loginTitle}>{t("auth.loginTitle")}</h1>
+        <p className={loginSubtitle}>{t("home.subtitle")}</p>
 
-      {sessionToken && sessionUser ? (
-        <div className={`mt-4 ${alertWarning}`}>
-          <p className="text-sm">
-            {t("auth.currentSession", {
-              email: sessionUser.email,
-              role: t(`admin.usersRole_${sessionUser.role}`),
-            })}
-          </p>
-          <button
-            type="button"
-            className={`${btnSecondary} mt-2`}
-            onClick={() => dispatch(logout())}
-          >
-            {t("auth.logoutToSwitch")}
+        {sessionToken && sessionUser ? (
+          <div className={`mt-6 ${alertWarning}`}>
+            <p className="text-sm">
+              {t("auth.currentSession", {
+                email: sessionUser.email,
+                role: t(`admin.usersRole_${sessionUser.role}`),
+              })}
+            </p>
+            <button
+              type="button"
+              className={`${btnSecondary} mt-3 w-full justify-center`}
+              onClick={() => dispatch(logout())}
+            >
+              {t("auth.logoutToSwitch")}
+            </button>
+          </div>
+        ) : null}
+
+        <div className={loginDemoBox}>
+          <p className="text-sm font-semibold text-text-main">{t("auth.demoAccountsTitle")}</p>
+          <p className={`mt-1 ${mutedText}`}>{t("auth.demoPassword", { password: DEMO_PASSWORD })}</p>
+          <ul className="mt-3 space-y-2">
+            {DEMO_ACCOUNTS.map((acc) => (
+              <li key={acc.email}>
+                <button
+                  type="button"
+                  className={`${btnLink} w-full rounded-lg px-2 py-1.5 text-start hover:bg-primary-soft`}
+                  onClick={() => fillDemo(acc.email)}
+                >
+                  <span className="font-medium">{acc.email}</span>
+                  <span className="ms-1 text-text-muted">({t(acc.roleKey)})</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <form className="mt-8 space-y-4" onSubmit={onSubmit}>
+          <div>
+            <Label htmlFor="email">{t("auth.email")}</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              className="mt-1.5"
+              {...register("email", { required: true })}
+            />
+          </div>
+          <div>
+            <Label htmlFor="password">{t("auth.password")}</Label>
+            <Input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              className="mt-1.5"
+              {...register("password", { required: true })}
+            />
+          </div>
+          {error ? <p className={textError}>{error}</p> : null}
+          <button type="submit" className={loginSubmitBtn} disabled={formState.isSubmitting}>
+            {formState.isSubmitting ? t("auth.signingIn") : t("auth.signIn")}
           </button>
-        </div>
-      ) : null}
+        </form>
 
-      <div className={`mt-4 ${card} space-y-2 p-4`}>
-        <p className="text-sm font-medium text-text-main">{t("auth.demoAccountsTitle")}</p>
-        <p className={mutedText}>
-          {t("auth.demoPassword", { password: DEMO_PASSWORD })}
+        <p className={`mt-6 text-center text-sm ${mutedText}`}>
+          {t("auth.needAccount")}{" "}
+          <Link className={btnLink} to="/register">
+            {t("auth.registerEmployee")}
+          </Link>
         </p>
-        <ul className="space-y-1.5">
-          {DEMO_ACCOUNTS.map((acc) => (
-            <li key={acc.email}>
-              <button
-                type="button"
-                className={`${btnLink} text-start`}
-                onClick={() => fillDemo(acc.email)}
-              >
-                {acc.email}{" "}
-                <span className="text-text-muted">({t(acc.roleKey)})</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <form className="mt-6 space-y-4" onSubmit={onSubmit}>
-        <div>
-          <Label htmlFor="email">{t("auth.email")}</Label>
-          <Input id="email" type="email" autoComplete="email" {...register("email", { required: true })} />
-        </div>
-        <div>
-          <Label htmlFor="password">{t("auth.password")}</Label>
-          <Input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            {...register("password", { required: true })}
-          />
-        </div>
-        {error ? <p className={textError}>{error}</p> : null}
-        <Button type="submit" disabled={formState.isSubmitting}>
-          {formState.isSubmitting ? t("auth.signingIn") : t("auth.signIn")}
-        </Button>
-      </form>
-      <p className={`mt-6 ${mutedText}`}>
-        {t("auth.needAccount")}{" "}
-        <Link className={btnLink} to="/register">
-          {t("auth.registerEmployee")}
-        </Link>
-      </p>
-      <p className={`mt-3 ${mutedText}`}>
-        {t("auth.visitorKb")}{" "}
-        <Link className={btnLink} to="/kb">
-          {t("auth.kbLink")}
-        </Link>
-        .
-      </p>
-      <p className={`mt-4 text-center ${mutedText}`}>
-        <Link className="hover:text-text-main" to="/">
-          {t("auth.backHome")}
-        </Link>
-      </p>
-      </div>
+        <p className={`mt-3 text-center text-sm ${mutedText}`}>
+          {t("auth.visitorKb")}{" "}
+          <Link className={btnLink} to="/kb">
+            {t("auth.kbLink")}
+          </Link>
+        </p>
+        <p className={`mt-6 text-center text-sm ${mutedText}`}>
+          <Link className="font-medium text-text-secondary transition-colors hover:text-primary" to="/">
+            {t("auth.backHome")}
+          </Link>
+        </p>
+      </motion.div>
     </div>
   );
 }

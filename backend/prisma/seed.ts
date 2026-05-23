@@ -1,5 +1,6 @@
 import { PrismaClient, Role, IncidentPriority, IncidentStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { formatKbArticleContent, KB_ARTICLES_SEED } from "./kb-articles-data.js";
 
 const prisma = new PrismaClient();
 
@@ -30,16 +31,17 @@ async function main() {
 
   const passwordHash = await bcrypt.hash("Password123!", 10);
 
-  const [admin, tech, employee] = await Promise.all([
-    prisma.user.create({
-      data: {
-        fullName: "System Admin",
-        email: "admin@sisms.local",
-        passwordHash,
-        role: Role.ADMIN,
-        department: "IT",
-      },
-    }),
+  const admin = await prisma.user.create({
+    data: {
+      fullName: "System Admin",
+      email: "admin@sisms.local",
+      passwordHash,
+      role: Role.ADMIN,
+      department: "IT",
+    },
+  });
+
+  const technicians = await Promise.all([
     prisma.user.create({
       data: {
         fullName: "Jane Technician",
@@ -51,6 +53,45 @@ async function main() {
     }),
     prisma.user.create({
       data: {
+        fullName: "Alex Technician",
+        email: "tech1@sisms.local",
+        passwordHash,
+        role: Role.TECHNICIAN,
+        department: "IT Support",
+      },
+    }),
+    prisma.user.create({
+      data: {
+        fullName: "Omar Al-Rashid",
+        email: "tech2@sisms.local",
+        passwordHash,
+        role: Role.TECHNICIAN,
+        department: "Network Operations",
+      },
+    }),
+    prisma.user.create({
+      data: {
+        fullName: "Sara Hassan",
+        email: "tech3@sisms.local",
+        passwordHash,
+        role: Role.TECHNICIAN,
+        department: "Desktop Support",
+      },
+    }),
+    prisma.user.create({
+      data: {
+        fullName: "Khalid Mansour",
+        email: "tech4@sisms.local",
+        passwordHash,
+        role: Role.TECHNICIAN,
+        department: "Infrastructure",
+      },
+    }),
+  ]);
+
+  const employees = await Promise.all([
+    prisma.user.create({
+      data: {
         fullName: "John Employee",
         email: "employee@sisms.local",
         passwordHash,
@@ -58,7 +99,46 @@ async function main() {
         department: "Finance",
       },
     }),
+    prisma.user.create({
+      data: {
+        fullName: "Sam Employee",
+        email: "employee1@sisms.local",
+        passwordHash,
+        role: Role.EMPLOYEE,
+        department: "Finance",
+      },
+    }),
+    prisma.user.create({
+      data: {
+        fullName: "Layla Ahmad",
+        email: "employee2@sisms.local",
+        passwordHash,
+        role: Role.EMPLOYEE,
+        department: "Human Resources",
+      },
+    }),
+    prisma.user.create({
+      data: {
+        fullName: "Youssef Karim",
+        email: "employee3@sisms.local",
+        passwordHash,
+        role: Role.EMPLOYEE,
+        department: "Marketing",
+      },
+    }),
+    prisma.user.create({
+      data: {
+        fullName: "Nour Saleh",
+        email: "employee4@sisms.local",
+        passwordHash,
+        role: Role.EMPLOYEE,
+        department: "Operations",
+      },
+    }),
   ]);
+
+  const tech = technicians[0];
+  const employee = employees[0];
 
   const [hardware, network, software] = await Promise.all([
     prisma.category.create({
@@ -72,14 +152,30 @@ async function main() {
     }),
   ]);
 
-  const kb = await prisma.knowledgeBase.create({
-    data: {
-      title: "Reset your VPN profile",
-      content: "Open settings and tap reset VPN...",
-      categoryId: network.id,
-      authorId: tech.id,
-      isPublished: true,
-    },
+  const kbCategoryIds = new Map<string, number>();
+  for (const article of KB_ARTICLES_SEED) {
+    if (!kbCategoryIds.has(article.categoryName)) {
+      const cat = await prisma.category.create({
+        data: { name: article.categoryName, description: article.categoryDescription },
+      });
+      kbCategoryIds.set(article.categoryName, cat.id);
+    }
+  }
+
+  for (const article of KB_ARTICLES_SEED) {
+    await prisma.knowledgeBase.create({
+      data: {
+        title: article.title,
+        content: formatKbArticleContent(article.problem, article.steps),
+        categoryId: kbCategoryIds.get(article.categoryName)!,
+        authorId: tech.id,
+        isPublished: true,
+      },
+    });
+  }
+
+  const networkKb = await prisma.knowledgeBase.findFirst({
+    where: { title: "الإنترنت لا يعمل رغم الاتصال" },
   });
 
   await prisma.knowledgeBase.create({
@@ -132,12 +228,18 @@ async function main() {
       incidentId: incident.id,
       predictedCategoryId: network.id,
       confidenceScore: 0.91,
-      suggestedKbId: kb.id,
+      suggestedKbId: networkKb?.id ?? null,
     },
   });
 
   // eslint-disable-next-line no-console
-  console.log("Seed complete", { admin: admin.email, tech: tech.email, employee: employee.email });
+  console.log("Seed complete", {
+    admin: admin.email,
+    technicians: technicians.length,
+    employees: employees.length,
+    sampleTech: tech.email,
+    sampleEmployee: employee.email,
+  });
 }
 
 main()

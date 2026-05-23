@@ -2,6 +2,7 @@ import type { Server as SocketServer } from "socket.io";
 import { UserRepository } from "../repositories/user.repository.js";
 import { CategoryRepository } from "../repositories/category.repository.js";
 import { IncidentRepository } from "../repositories/incident.repository.js";
+import { ServiceDepartmentRepository } from "../repositories/service-department.repository.js";
 import { CommentRepository } from "../repositories/comment.repository.js";
 import { AttachmentRepository } from "../repositories/attachment.repository.js";
 import { KnowledgeBaseRepository } from "../repositories/knowledge-base.repository.js";
@@ -35,6 +36,8 @@ export interface AppDependencies {
   authService: AuthService;
   userService: UserService;
   incidentService: IncidentService;
+  serviceDepartmentRepository: ServiceDepartmentRepository;
+  auditService: AuditService;
   commentService: CommentService;
   attachmentService: AttachmentService;
   knowledgeBaseService: KnowledgeBaseService;
@@ -49,6 +52,7 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
   const userRepo = new UserRepository();
   const categoryRepo = new CategoryRepository();
   const incidentRepo = new IncidentRepository();
+  const serviceDepartmentRepo = new ServiceDepartmentRepository();
   const commentRepo = new CommentRepository();
   const attachmentRepo = new AttachmentRepository();
   const knowledgeRepo = new KnowledgeBaseRepository();
@@ -65,7 +69,7 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
   const aiProvider = createAiProvider(env);
 
   const auditService = new AuditService(auditLogRepo);
-  const notificationService = new NotificationService(notificationRepo, realtime);
+  const notificationService = new NotificationService(notificationRepo, realtime, userRepo);
   const authService = new AuthService(userRepo);
   const userService = new UserService(userRepo);
   const slaPolicyService = new SlaPolicyService(slaPolicyRepo);
@@ -96,19 +100,23 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
   const knowledgeBaseService = new KnowledgeBaseService(knowledgeRepo, categoryRepo);
   const incidentService = new IncidentService(
     incidentRepo,
+    serviceDepartmentRepo,
     commentRepo,
     auditLogRepo,
     aiAnalysisService,
     slaService,
     auditService,
     notificationService,
-    realtime
+    realtime,
+    userRepo
   );
 
   return {
     authService,
     userService,
     incidentService,
+    serviceDepartmentRepository: serviceDepartmentRepo,
+    auditService,
     commentService,
     attachmentService,
     knowledgeBaseService,

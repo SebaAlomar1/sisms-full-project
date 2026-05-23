@@ -2,6 +2,7 @@ import type { Server } from "socket.io";
 import jwt from "jsonwebtoken";
 import { getEnv } from "../config/env.js";
 import type { Role } from "@prisma/client";
+import { technicianCanAccessIncident } from "../domain/incident-access.js";
 import { prisma } from "../lib/prisma.js";
 
 interface JwtBody {
@@ -17,7 +18,7 @@ function canAccessIncident(
 ): boolean {
   if (role === "ADMIN") return true;
   if (role === "EMPLOYEE" && incident.creatorId === userId) return true;
-  if (role === "TECHNICIAN" && incident.technicianId === userId) return true;
+  if (role === "TECHNICIAN" && technicianCanAccessIncident(incident, userId)) return true;
   return false;
 }
 

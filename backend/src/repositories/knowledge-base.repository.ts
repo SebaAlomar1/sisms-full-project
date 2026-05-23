@@ -50,4 +50,12 @@ export class KnowledgeBaseRepository {
       },
     });
   }
+
+  async deleteById(id: number) {
+    await prisma.aiAnalysis.updateMany({
+      where: { suggestedKbId: id },
+      data: { suggestedKbId: null },
+    });
+    return prisma.knowledgeBase.delete({ where: { id } });
+  }
 }

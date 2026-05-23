@@ -1,11 +1,12 @@
-import type { HTMLAttributes } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import type { ReactNode } from "react";
+import { motion, useReducedMotion, type HTMLMotionProps } from "framer-motion";
 import { card, cardPadding } from "../../theme/classes";
 import { hoverLift } from "../../theme/motion";
 
-export type CardProps = HTMLAttributes<HTMLDivElement> & {
+export type CardProps = Omit<HTMLMotionProps<"div">, "ref" | "children"> & {
   padded?: boolean;
   interactive?: boolean;
+  children?: ReactNode;
 };
 
 export function Card({ padded = true, interactive = false, className = "", children, ...rest }: CardProps) {

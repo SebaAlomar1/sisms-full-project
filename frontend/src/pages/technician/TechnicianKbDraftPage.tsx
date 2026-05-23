@@ -85,7 +85,7 @@ export function TechnicianKbDraftPage() {
           </select>
         </div>
         <div>
-          <Label htmlFor="kb-content">{t("techKbDraft.content")}</Label>
+          <Label htmlFor="kb-content">{t("kb.contentLabel")}</Label>
           <textarea id="kb-content" rows={10} className={textarea} {...register("content", { required: true })} />
         </div>
         <div>

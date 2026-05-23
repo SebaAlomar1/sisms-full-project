@@ -1,5 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion, type HTMLMotionProps } from "framer-motion";
 import { btnDanger, btnGhost, btnPrimary, btnSecondary } from "../../theme/classes";
 import { buttonHover, buttonTap } from "../../theme/motion";
 
@@ -12,7 +11,7 @@ const variantClass: Record<ButtonVariant, string> = {
   danger: btnDanger,
 };
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+export type ButtonProps = Omit<HTMLMotionProps<"button">, "ref"> & {
   variant?: ButtonVariant;
 };
 

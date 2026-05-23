@@ -4,7 +4,6 @@ import { EmployeeLayout } from "../layouts/EmployeeLayout";
 import { TechnicianLayout } from "../layouts/TechnicianLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
-import { GuestRoute } from "./GuestRoute";
 import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
@@ -13,10 +12,11 @@ import { ReportIncidentPage } from "../pages/employee/ReportIncidentPage";
 import { TechnicianHomePage } from "../pages/technician/TechnicianHomePage";
 import { TechnicianKbDraftPage } from "../pages/technician/TechnicianKbDraftPage";
 import { AdminHomePage } from "../pages/admin/AdminHomePage";
-import { AdminTechniciansListPage } from "../pages/admin/AdminTechniciansListPage";
+import { AdminUsersPage } from "../pages/admin/AdminUsersPage";
 import { AdminTechnicianCreatePage } from "../pages/admin/AdminTechnicianCreatePage";
 import { AdminKbApprovalPage } from "../pages/admin/AdminKbApprovalPage";
 import { AdminSlaSettingsPage } from "../pages/admin/AdminSlaSettingsPage";
+import { AdminAuditLogsPage } from "../pages/admin/AdminAuditLogsPage";
 import { IncidentsListPage } from "../pages/incidents/IncidentsListPage";
 import { IncidentDetailPage } from "../pages/incidents/IncidentDetailPage";
 import { KnowledgeSearchPage } from "../pages/knowledge/KnowledgeSearchPage";
@@ -27,10 +27,8 @@ export function AppRouter() {
       <Routes>
         <Route element={<PublicLayout />}>
           <Route index element={<HomePage />} />
-          <Route element={<GuestRoute />}>
-            <Route path="login" element={<LoginPage />} />
-            <Route path="register" element={<RegisterPage />} />
-          </Route>
+          <Route path="login" element={<LoginPage />} />
+          <Route path="register" element={<RegisterPage />} />
           <Route path="kb" element={<KnowledgeSearchPage showVisitorChrome />} />
         </Route>
 
@@ -58,8 +56,10 @@ export function AppRouter() {
             <Route index element={<AdminHomePage />} />
             <Route path="incidents" element={<IncidentsListPage basePath="/admin" titleKey="incidents.titleAll" />} />
             <Route path="incidents/:id" element={<IncidentDetailPage listPath="/admin/incidents" adminIncidentTools />} />
-            <Route path="technicians" element={<AdminTechniciansListPage />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="technicians" element={<Navigate to="/admin/users" replace />} />
             <Route path="technicians/new" element={<AdminTechnicianCreatePage />} />
+            <Route path="audit" element={<AdminAuditLogsPage />} />
             <Route path="sla" element={<AdminSlaSettingsPage />} />
             <Route path="kb/approval" element={<AdminKbApprovalPage />} />
           </Route>

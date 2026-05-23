@@ -121,7 +121,7 @@
       radial-gradient(ellipse 50% 30% at 50% 100%, rgb(14 165 233 / 0.08), transparent 40%);
   }
 
-  .app-mesh > * {
+  .app-mesh > *:not(header) {
     position: relative;
     z-index: 1;
   }
@@ -143,6 +143,86 @@
 
   .animate-scale-in {
     animation: scale-in var(--duration-normal) var(--ease-spring) both;
+  }
+
+  /* Dashboard: fixed top bar beside sidebar */
+  .dashboard-shell .dashboard-top-header {
+    position: fixed;
+    top: 0;
+    z-index: 45;
+    width: 100%;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
+    box-sizing: border-box;
+  }
+
+  @media (min-width: 768px) {
+    .dashboard-shell .dashboard-top-header {
+      width: calc(100% - var(--dash-sidebar-w, 0px));
+      inset-inline-start: var(--dash-sidebar-w, 0px);
+      inset-inline-end: auto;
+    }
+  }
+
+  /* Sidebar: hide nav labels when icon-only (no stray Arabic glyphs) */
+  [data-sidebar-collapsed="true"] .sidebar-nav-label,
+  [data-sidebar-collapsed="true"] .sidebar-brand-label {
+    display: none !important;
+    width: 0 !important;
+    max-width: 0 !important;
+    overflow: hidden !important;
+    opacity: 0 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+  }
+
+  /* Login page */
+  .login-page-shell::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(145deg, rgb(26 115 232 / 0.12) 0%, rgb(147 51 234 / 0.08) 45%, rgb(245 245 247 / 0) 70%),
+      radial-gradient(ellipse 70% 50% at 20% 10%, rgb(26 115 232 / 0.18), transparent 55%),
+      radial-gradient(ellipse 60% 45% at 85% 85%, rgb(147 51 234 / 0.12), transparent 50%);
+  }
+
+  .dark .login-page-shell::before {
+    background:
+      linear-gradient(145deg, rgb(26 115 232 / 0.2) 0%, rgb(147 51 234 / 0.14) 45%, rgb(15 20 25 / 0) 70%),
+      radial-gradient(ellipse 70% 50% at 20% 10%, rgb(26 115 232 / 0.22), transparent 55%),
+      radial-gradient(ellipse 60% 45% at 85% 85%, rgb(147 51 234 / 0.18), transparent 50%);
+  }
+
+  .login-logo-glow {
+    background: var(--gradient-brand);
+    box-shadow: var(--shadow-glow);
+    animation: login-logo-pulse 3s ease-in-out infinite;
+  }
+
+  .login-card {
+    animation: fade-in-up var(--duration-slow) var(--ease-out-expo) both;
+    animation-delay: 80ms;
+  }
+
+  .login-submit-btn:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes login-logo-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgb(26 115 232 / 0.12), 0 8px 28px rgb(26 115 232 / 0.22);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgb(147 51 234 / 0.2), 0 12px 36px rgb(26 115 232 / 0.28);
+    transform: scale(1.03);
   }
 }
 

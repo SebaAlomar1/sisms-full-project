@@ -21,7 +21,7 @@ export const headerBar =
   "flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface/85 px-4 shadow-nav backdrop-blur-xl";
 
 export const glassHeader =
-  "sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border/80 bg-surface/80 px-3 shadow-nav backdrop-blur-2xl backdrop-saturate-150 sm:gap-3 sm:px-4 supports-[backdrop-filter]:bg-surface/70";
+  "dashboard-top-header flex h-14 w-full shrink-0 items-center gap-2 border-b border-border/80 bg-surface/80 px-3 shadow-nav backdrop-blur-2xl backdrop-saturate-150 sm:gap-3 sm:px-4 supports-[backdrop-filter]:bg-surface/70";
 
 export const headerFixedSpacer = "h-14 shrink-0 sm:h-16";
 
@@ -44,7 +44,7 @@ export const headerUserMeta = "min-w-0 flex-1 text-end text-sm text-text-seconda
 
 /* Public nav */
 export const publicHeader =
-  "fixed top-0 inset-x-0 z-50 border-b border-border/80 bg-surface/80 shadow-nav backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-surface/70";
+  "fixed top-0 left-0 right-0 z-50 w-full border-b border-border/80 bg-surface/80 shadow-nav backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-surface/70";
 
 export const modalBackdrop = "fixed inset-0 cursor-default bg-[var(--overlay)] backdrop-blur-md";
 
@@ -144,9 +144,26 @@ export const featureIconWrap = (tone: "primary" | "accent" | "secondary" = "prim
 };
 
 /* Auth pages */
-export const authCard = "mx-auto flex w-full max-w-md flex-col justify-center px-4 py-16 sm:py-20 animate-fade-in-up";
+export const loginPageShell = "login-page-shell relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center overflow-hidden px-4 py-10 sm:min-h-[calc(100dvh-4rem)] sm:py-14";
 
-export const authShell = "auth-shell flex min-h-[70vh] items-center justify-center px-4 py-12";
+export const loginCard =
+  "login-card relative z-[1] w-full max-w-[420px] rounded-3xl border border-border/60 bg-surface/90 p-6 shadow-card backdrop-blur-xl sm:p-8";
+
+export const loginLogoWrap = "login-logo-glow mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl text-xl font-bold text-white";
+
+export const loginTitle = "text-center text-2xl font-bold tracking-tight text-text-main sm:text-3xl";
+
+export const loginSubtitle = "mt-2 text-center text-sm leading-relaxed text-text-secondary";
+
+export const loginDemoBox = "mt-6 rounded-2xl border border-border/80 bg-bg-secondary/50 p-4";
+
+export const loginSubmitBtn =
+  "login-submit-btn w-full rounded-xl bg-[image:var(--gradient-primary-btn)] py-3 text-sm font-semibold text-white shadow-glow transition-all duration-300 hover:brightness-110 hover:shadow-card-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+
+/** Shared with register page */
+export const authShell = loginPageShell;
+
+export const authCard = `${loginCard} mx-auto max-w-md animate-fade-in-up`;
 
 /* Chart container */
 export const chartCard = cardPadding;

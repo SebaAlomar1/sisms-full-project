@@ -55,7 +55,12 @@ export type IncidentDetailResponse = {
 export function useCreateIncident() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { title: string; description: string; location: string }) => {
+    mutationFn: async (payload: {
+      title: string;
+      description: string;
+      location: string;
+      serviceDepartmentId: number;
+    }) => {
       const { data } = await api.post("/api/incidents", payload);
       return data;
     },
@@ -79,13 +84,15 @@ export function usePostComment(incidentId: number) {
 export function useUpdateIncidentStatus(id: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (status: string) => {
-      const { data } = await api.patch(`/api/incidents/${id}/status`, { status });
+    mutationFn: async (payload: { status: string; resolutionSummary?: string }) => {
+      const { data } = await api.patch(`/api/incidents/${id}/status`, payload);
       return data;
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["incidents"] });
       void qc.invalidateQueries({ queryKey: ["incident", id] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
     },
   });
 }
@@ -100,6 +107,8 @@ export function useAssignIncident(id: number) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["incidents"] });
       void qc.invalidateQueries({ queryKey: ["incident", id] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
     },
   });
 }

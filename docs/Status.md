@@ -17,7 +17,7 @@
 | **Authentication** | JWT-based login; employee self-registration; bcrypt password hashing; rate-limited auth routes. |
 | **RBAC** | Three roles in DB and app: `EMPLOYEE`, `TECHNICIAN`, `ADMIN`. Route-level `requireRoles` + service-level incident access checks. |
 | **Incidents** | Create (employee), list/detail (role-scoped), status updates (technician/admin with transition rules), admin assign technician, comments, file attachments (multer), audit timeline. |
-| **AI-assisted triage** | Configurable `AI_PROVIDER` (`stub` \| `enhanced`): category/priority suggestion and persistence (`AiAnalysis`); duplicate hinting in schema/services. |
+| **AI-assisted triage** | `AI_PROVIDER`: `stub` \| `enhanced` (local rules) \| `gemini` (Google AI Studio). Category/priority from title+description; persists `AiAnalysis`; falls back to rules if Gemini fails. |
 | **SLA** | `SlaManagement` per incident; `SlaEscalationProcessor` run every minute via `node-cron`; env-driven max levels and cooldown; notifications on escalation. |
 | **Knowledge base** | Published search (optional auth for public `/kb`); draft create (technician UI); admin draft list + publish UI. |
 | **Users API** | `GET /api/users/me`; admin list/create technicians. |

@@ -13,4 +13,24 @@ export class AuditLogRepository {
       include: { actor: { select: { id: true, fullName: true, role: true } } },
     });
   }
+
+  async listForAdmin(options: { limit: number; offset: number; incidentId?: number }) {
+    return prisma.auditLog.findMany({
+      where: options.incidentId ? { incidentId: options.incidentId } : undefined,
+      orderBy: { createdAt: "desc" },
+      take: options.limit,
+      skip: options.offset,
+      include: {
+        actor: { select: { id: true, fullName: true, email: true, role: true } },
+        incident: {
+          select: {
+            id: true,
+            title: true,
+            status: true,
+            serviceDepartment: { select: { id: true, nameAr: true, nameEn: true, code: true } },
+          },
+        },
+      },
+    });
+  }
 }

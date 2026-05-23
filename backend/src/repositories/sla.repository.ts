@@ -36,6 +36,28 @@ export class SlaRepository {
     });
   }
 
+  /**
+   * Incidents approaching SLA due (not yet overdue), warning not yet sent.
+   */
+  async findEligibleForWarning(params: { now: Date; leadMs: number }) {
+    const warnBefore = new Date(params.now.getTime() + params.leadMs);
+    return prisma.slaManagement.findMany({
+      where: {
+        warningSentAt: null,
+        dueDate: { gt: params.now, lte: warnBefore },
+        incident: { status: { notIn: ["RESOLVED", "CLOSED"] } },
+      },
+      include: { incident: true },
+    });
+  }
+
+  async markWarningSent(id: number, at: Date) {
+    return prisma.slaManagement.update({
+      where: { id },
+      data: { warningSentAt: at },
+    });
+  }
+
   async applyEscalationStep(id: number, nextLevel: number, at: Date) {
     return prisma.slaManagement.update({
       where: { id },

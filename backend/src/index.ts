@@ -26,10 +26,21 @@ function main() {
     cron.schedule("* * * * *", () => {
       void deps.slaEscalationProcessor.runOnce();
     });
-    console.log("SLA escalation cron enabled in API process");
+    console.log("SLA worker enabled in API (warnings + escalations every minute)");
   } else {
     console.log("SLA escalation cron disabled in API (use worker:sla)");
   }
+
+  httpServer.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code === "EADDRINUSE") {
+      console.error(
+        `Port ${env.PORT} is already in use. Stop the other process or set PORT in .env.\n` +
+          `  Windows: netstat -ano | findstr :${env.PORT}  then  taskkill /PID <pid> /F`
+      );
+      process.exit(1);
+    }
+    throw err;
+  });
 
   httpServer.listen(env.PORT, () => {
     console.log(`SISMS API listening on port ${env.PORT}`);

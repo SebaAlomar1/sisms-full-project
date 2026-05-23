@@ -19,3 +19,7 @@ export function attachmentDisplayName(filePath: string): string {
 export function isImageMime(mime: string): boolean {
   return mime.startsWith("image/");
 }
+
+export function isImageFile(file: File): boolean {
+  return file.type.startsWith("image/");
+}

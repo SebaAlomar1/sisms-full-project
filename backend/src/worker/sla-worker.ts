@@ -17,10 +17,11 @@ import { disconnectPrisma } from "../lib/prisma.js";
 
 const policyRepo = new SlaPolicyRepository();
 const policyService = new SlaPolicyService(policyRepo);
+const userRepo = new UserRepository();
 const processor = new SlaEscalationProcessor(
   new SlaRepository(),
-  new UserRepository(),
-  new NotificationService(new NotificationRepository(), new NoOpRealTimeEmitter()),
+  userRepo,
+  new NotificationService(new NotificationRepository(), new NoOpRealTimeEmitter(), userRepo),
   new AuditService(new AuditLogRepository()),
   policyService
 );

@@ -25,8 +25,10 @@ export function IncidentSlaPanel({ sla }: { sla: IncidentSla | null | undefined 
   }
 
   const due = new Date(sla.dueDate);
-  const overdue = due.getTime() < Date.now() && sla.escalationLevel === 0;
+  const now = Date.now();
+  const overdue = due.getTime() < now;
   const breached = sla.isEscalated || sla.escalationLevel > 0;
+  const approaching = !overdue && due.getTime() - now < 2 * 60 * 60 * 1000;
 
   return (
     <section className={cardPadding}>
@@ -57,7 +59,12 @@ export function IncidentSlaPanel({ sla }: { sla: IncidentSla | null | undefined 
           </div>
         ) : null}
       </dl>
-      {breached ? <p className={`mt-3 ${alertWarning}`}>{t("incidentDetail.slaBreachedHint")}</p> : null}
+      {approaching && !breached ? (
+        <p className={`mt-3 ${alertWarning}`}>{t("incidentDetail.slaApproachingHint")}</p>
+      ) : null}
+      {breached || overdue ? (
+        <p className={`mt-3 ${alertWarning}`}>{t("incidentDetail.slaBreachedHint")}</p>
+      ) : null}
     </section>
   );
 }

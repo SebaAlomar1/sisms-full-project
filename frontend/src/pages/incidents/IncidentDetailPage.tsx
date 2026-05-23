@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ListChecks, MessageSquare, UserCog } from "lucide-react";
+import { ArrowLeft, Building2, ListChecks, MessageSquare } from "lucide-react";
 import { IncidentAttachments, IncidentSlaPanel, type IncidentSla } from "../../components/incidents";
 import { canUploadIncidentAttachments } from "../../utils/incidentAccess";
 import { useAppSelector } from "../../hooks/useAppSelector";
@@ -10,16 +10,15 @@ import {
   useIncidentDetail,
   usePostComment,
   useUpdateIncidentStatus,
-  useAssignIncident,
   type IncidentDetailResponse,
 } from "../../api/hooks/useIncidents";
+import { departmentLabel } from "../../api/hooks/useDepartments";
 import { useIncidentRealtime } from "../../hooks/useIncidentRealtime";
-import { useTechnicians } from "../../api/hooks/useUsers";
 import { TimelineView, type TimelineItem } from "../../components/common/TimelineView";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { PriorityIcon } from "../../components/common/PriorityIcon";
 import { Button } from "../../components/ui/Button";
-import { formatApiError } from "../../utils/formatApiError";
+import { Label } from "../../components/ui/Label";
 import {
   bodyText,
   cardPadding,
@@ -31,10 +30,8 @@ import {
   select,
   textError,
   textarea,
-  alertWarning,
 } from "../../theme/classes";
-
-const STATUSES = ["NEW", "IN_PROGRESS", "NEEDS_INFO", "RESOLVED", "CLOSED"] as const;
+import { statusOptionsForTechnician } from "../../utils/incidentStatus";
 
 type AiAnalysisShape = {
   confidenceScore: number | null;
@@ -83,20 +80,16 @@ function IncidentDetailInner({
   listPath: string;
   adminIncidentTools?: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const role = useAppSelector((s) => s.auth.user?.role);
   const userId = useAppSelector((s) => s.auth.user?.id);
   const { data, isLoading, isError } = useIncidentDetail(incidentId);
   useIncidentRealtime(incidentId);
   const postComment = usePostComment(incidentId);
   const updateStatus = useUpdateIncidentStatus(incidentId);
-  const assignIncident = useAssignIncident(incidentId);
-  const technicians = useTechnicians({
-    enabled: Boolean(adminIncidentTools && role === "ADMIN"),
-  });
   const { register, handleSubmit, reset, formState } = useForm<CommentForm>({ defaultValues: { text: "" } });
   const [status, setStatus] = useState<string>("");
-  const [chosenTechId, setChosenTechId] = useState("");
+  const [resolutionSummary, setResolutionSummary] = useState("");
 
   const timelineItems = useMemo(() => (data ? normalizeTimeline(data) : []), [data]);
 
@@ -112,7 +105,14 @@ function IncidentDetailInner({
 
   const inc = data.incident;
   const tech = inc.technician;
-  const currentTechId = tech?.id ?? "";
+  const serviceDept = (inc as { serviceDepartment?: { nameAr: string; nameEn: string } | null })
+    .serviceDepartment;
+  const resolutionText = String((inc as { resolutionSummary?: string | null }).resolutionSummary ?? "");
+  const statusChoices =
+    role === "TECHNICIAN" ? statusOptionsForTechnician(String(inc.status)) : [];
+  const canChangeStatus = role === "TECHNICIAN" && statusChoices.length > 0;
+  const showStatusReadOnly = role === "ADMIN" && Boolean(adminIncidentTools);
+  const needsResolutionNote = status === "CLOSED" || status === "RESOLVED";
   const canUploadAttachments =
     Boolean(userId && role) &&
     canUploadIncidentAttachments(role!, userId!, {
@@ -136,63 +136,26 @@ function IncidentDetailInner({
         </div>
       </div>
 
-      {adminIncidentTools && role === "ADMIN" ? (
-        <section className={cardPadding}>
-          <h2 className={`flex items-center gap-2 ${sectionTitle}`}>
-            <UserCog className={sectionIconPrimary} aria-hidden />
-            {t("incidentDetail.assignSection")}
-          </h2>
-          <p className={`mt-2 ${bodyText}`}>
-            <span className="font-medium text-text-main">{t("incidentDetail.currentAssign")}: </span>
-            {tech ? `${tech.fullName} (${tech.email})` : t("incidentDetail.unassigned")}
-          </p>
-          {technicians.isLoading ? <p className={`mt-3 ${mutedText}`}>{t("admin.technLoading")}</p> : null}
-          {technicians.isError ? (
-            <p className={`mt-3 ${textError}`}>
-              {t("admin.technError", { message: formatApiError(technicians.error, t) })}
-            </p>
-          ) : null}
-          {technicians.data && technicians.data.length === 0 ? (
-            <p className={`mt-3 ${alertWarning}`}>{t("incidentDetail.noTechs")}</p>
-          ) : null}
-          {technicians.data && technicians.data.length > 0 ? (
-            <div className="mt-3 flex flex-wrap items-end gap-3">
-              <select
-                className={`${select} max-w-md`}
-                aria-label={t("incidentDetail.selectTech")}
-                value={chosenTechId}
-                onChange={(e) => setChosenTechId(e.target.value)}
-              >
-                <option value="">{t("incidentDetail.selectTech")}</option>
-                {technicians.data.map((row) => (
-                  <option key={row.id} value={row.id}>
-                    {row.fullName} — {row.email}
-                  </option>
-                ))}
-              </select>
-              <Button
-                type="button"
-                disabled={
-                  assignIncident.isPending ||
-                  !chosenTechId ||
-                  chosenTechId === currentTechId
-                }
-                onClick={async () => {
-                  await assignIncident.mutateAsync(chosenTechId);
-                  setChosenTechId("");
-                }}
-              >
-                {assignIncident.isPending ? t("incidentDetail.assigning") : t("incidentDetail.assignBtn")}
-              </Button>
-            </div>
-          ) : null}
-          {assignIncident.isError ? (
-            <p className={`mt-2 ${textError}`}>
-              {t("incidentDetail.assignError")} {formatApiError(assignIncident.error, t)}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
+      <section className={cardPadding}>
+        <h2 className={`flex items-center gap-2 ${sectionTitle}`}>
+          <Building2 className={sectionIconPrimary} aria-hidden />
+          {t("incidentDetail.routingSection")}
+        </h2>
+        <p className={`mt-2 ${bodyText}`}>
+          <span className="font-medium text-text-main">{t("incidentDetail.serviceDepartment")}: </span>
+          {serviceDept ? departmentLabel(serviceDept, i18n.language) : "—"}
+        </p>
+        <p className={`mt-2 ${bodyText}`}>
+          <span className="font-medium text-text-main">{t("incidentDetail.assignedTechnician")}: </span>
+          {tech ? `${tech.fullName} (${tech.email})` : t("incidentDetail.unassigned")}
+        </p>
+        {resolutionText ? (
+          <div className="mt-3">
+            <p className="font-medium text-text-main">{t("incidentDetail.resolutionSummary")}</p>
+            <p className={`mt-1 whitespace-pre-wrap ${bodyText}`}>{resolutionText}</p>
+          </div>
+        ) : null}
+      </section>
 
       <section>
         <h2 className={sectionTitle}>{t("incidentDetail.description")}</h2>
@@ -203,31 +166,69 @@ function IncidentDetailInner({
 
       <IncidentAttachments incidentId={incidentId} canUpload={canUploadAttachments} />
 
-      {(role === "TECHNICIAN" || role === "ADMIN") && (
+      {showStatusReadOnly ? (
+        <section className={cardPadding}>
+          <h2 className={sectionTitle}>{t("incidentDetail.incidentStatus")}</h2>
+          <div className="mt-2">
+            <StatusBadge status={String(inc.status)} />
+          </div>
+          <p className={`mt-2 ${mutedText}`}>{t("incidentDetail.statusViewOnly")}</p>
+        </section>
+      ) : null}
+
+      {canChangeStatus ? (
         <section className={cardPadding}>
           <h2 className={`flex items-center gap-2 ${sectionTitle}`}>
             <ListChecks className={sectionIconPrimary} aria-hidden />
             {t("incidentDetail.updateStatus")}
           </h2>
-          <div className="mt-3 flex flex-wrap items-end gap-3">
-            <select
-              className={select}
-              value={status || String(inc.status)}
-              onChange={(e) => setStatus(e.target.value)}
-              aria-label={t("incidentDetail.newStatus")}
-            >
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+          <p className={`mt-1 ${mutedText}`}>
+            {t("incidentDetail.currentStatus")}: {String(inc.status)}
+          </p>
+          <div className="mt-3 space-y-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <select
+                className={select}
+                value={status || ""}
+                onChange={(e) => setStatus(e.target.value)}
+                aria-label={t("incidentDetail.newStatus")}
+              >
+                <option value="">{t("incidentDetail.selectNewStatus")}</option>
+                {statusChoices.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {needsResolutionNote ? (
+              <div>
+                <Label htmlFor="resolution-summary">{t("incidentDetail.resolutionSummaryLabel")}</Label>
+                <textarea
+                  id="resolution-summary"
+                  rows={4}
+                  className={textarea}
+                  value={resolutionSummary}
+                  onChange={(e) => setResolutionSummary(e.target.value)}
+                  placeholder={t("incidentDetail.resolutionSummaryPlaceholder")}
+                />
+              </div>
+            ) : null}
             <Button
               type="button"
-              disabled={updateStatus.isPending || (status || String(inc.status)) === String(inc.status)}
+              disabled={
+                updateStatus.isPending ||
+                !status ||
+                status === String(inc.status) ||
+                (needsResolutionNote && resolutionSummary.trim().length < 10)
+              }
               onClick={async () => {
-                await updateStatus.mutateAsync(status || String(inc.status));
+                await updateStatus.mutateAsync({
+                  status,
+                  resolutionSummary: needsResolutionNote ? resolutionSummary.trim() : undefined,
+                });
                 setStatus("");
+                setResolutionSummary("");
               }}
             >
               {updateStatus.isPending ? t("incidentDetail.saving") : t("incidentDetail.saveStatus")}
@@ -235,7 +236,7 @@ function IncidentDetailInner({
           </div>
           {updateStatus.isError ? <p className={`mt-2 ${textError}`}>{t("incidentDetail.statusError")}</p> : null}
         </section>
-      )}
+      ) : null}
 
       <section>
         <h2 className={sectionTitle}>{t("incidentDetail.activity")}</h2>

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { departmentLabel } from "../../api/hooks/useDepartments";
 import axios from "axios";
 import type { TFunction } from "i18next";
 import { useIncidents } from "../../api/hooks/useIncidents";
@@ -14,6 +15,8 @@ type Row = Record<string, unknown> & {
   status: string;
   priority: string;
   category?: { name: string };
+  serviceDepartment?: { nameAr: string; nameEn: string } | null;
+  technician?: { fullName: string } | null;
   createdAt: string;
 };
 
@@ -33,12 +36,20 @@ function formatIncidentsError(e: unknown, t: TFunction): string {
 }
 
 export function IncidentsListPage({ basePath, titleKey }: { basePath: string; titleKey: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data, isLoading, isError, error } = useIncidents();
 
   const rows = (data ?? []) as Row[];
 
+  const showAssignment = basePath === "/tech" || basePath === "/admin";
+
   const columns: Column<Row>[] = [
+    {
+      key: "department",
+      header: t("incidents.colDepartment"),
+      render: (row) =>
+        row.serviceDepartment ? departmentLabel(row.serviceDepartment, i18n.language) : "—",
+    },
     { key: "id", header: t("incidents.colId") },
     {
       key: "title",
@@ -49,6 +60,16 @@ export function IncidentsListPage({ basePath, titleKey }: { basePath: string; ti
         </Link>
       ),
     },
+    ...(showAssignment
+      ? [
+          {
+            key: "assignment",
+            header: t("incidents.colAssignment"),
+            render: (row: Row) =>
+              row.technician?.fullName ?? "—",
+          } as Column<Row>,
+        ]
+      : []),
     {
       key: "status",
       header: t("incidents.colStatus"),

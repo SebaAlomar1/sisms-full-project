@@ -16,6 +16,7 @@ const createIncidentSchema = z.object({
   title: z.string().min(1),
   description: z.string().min(1),
   location: z.string().min(1),
+  serviceDepartmentId: z.coerce.number().int().positive(),
 });
 
 const listQuerySchema = z.object({
@@ -26,6 +27,7 @@ const listQuerySchema = z.object({
 
 const statusSchema = z.object({
   status: z.nativeEnum(IncidentStatus),
+  resolutionSummary: z.string().min(10).optional(),
 });
 
 const assignSchema = z.object({
@@ -102,7 +104,7 @@ export function createIncidentsRouter(
   router.patch(
     "/:id/status",
     authMiddleware,
-    requireRoles("TECHNICIAN", "ADMIN"),
+    requireRoles("TECHNICIAN"),
     validateBody(statusSchema),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
@@ -112,7 +114,8 @@ export function createIncidentsRouter(
           id,
           req.user!.sub,
           req.user!.role,
-          req.body.status
+          req.body.status,
+          { resolutionSummary: req.body.resolutionSummary }
         );
         res.json(updated);
       } catch (e) {

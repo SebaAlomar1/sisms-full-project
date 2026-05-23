@@ -80,6 +80,39 @@ export function createKnowledgeBaseRouter(kbService: KnowledgeBaseService): Rout
   );
 
   router.patch(
+    "/articles/:id",
+    authMiddleware,
+    requireRoles("ADMIN"),
+    validateBody(articleSchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const id = Number(req.params.id);
+        if (Number.isNaN(id)) throw new Error("Invalid id");
+        const updated = await kbService.updateDraft(id, req.user!.role, req.body);
+        res.json(updated);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.delete(
+    "/articles/:id",
+    authMiddleware,
+    requireRoles("ADMIN"),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const id = Number(req.params.id);
+        if (Number.isNaN(id)) throw new Error("Invalid id");
+        await kbService.deleteDraft(id, req.user!.role);
+        res.status(204).send();
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.patch(
     "/articles/:id/publish",
     authMiddleware,
     requireRoles("ADMIN"),

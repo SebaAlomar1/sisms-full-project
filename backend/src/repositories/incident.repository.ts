@@ -1,4 +1,5 @@
 import type { IncidentPriority, IncidentStatus, Prisma } from "@prisma/client";
+import { adminIncidentWhere, technicianIncidentWhere } from "../domain/incident-access.js";
 import { prisma } from "../lib/prisma.js";
 
 export interface IncidentListFilters {
@@ -19,6 +20,9 @@ export class IncidentRepository {
         creator: { select: { id: true, fullName: true, email: true, role: true } },
         technician: { select: { id: true, fullName: true, email: true, role: true } },
         category: true,
+        serviceDepartment: {
+          select: { id: true, code: true, nameAr: true, nameEn: true },
+        },
         sla: true,
         aiAnalysis: {
           include: {
@@ -42,37 +46,44 @@ export class IncidentRepository {
       orderBy: { createdAt: "desc" },
       include: {
         category: true,
+        serviceDepartment: { select: { id: true, nameAr: true, nameEn: true, code: true } },
         technician: { select: { id: true, fullName: true } },
       },
     });
   }
 
   async listForTechnician(userId: string, filters: IncidentListFilters) {
+    const base = technicianIncidentWhere(userId);
     return prisma.incident.findMany({
       where: {
-        technicianId: userId,
-        ...(filters.status && { status: filters.status }),
+        ...base,
+        ...(filters.status ? { status: filters.status } : {}),
         ...(filters.priority && { priority: filters.priority }),
         ...(filters.categoryId && { categoryId: filters.categoryId }),
       },
       orderBy: { createdAt: "desc" },
       include: {
         category: true,
+        serviceDepartment: { select: { id: true, nameAr: true, nameEn: true, code: true } },
         creator: { select: { id: true, fullName: true, email: true } },
+        technician: { select: { id: true, fullName: true } },
       },
     });
   }
 
   async listForAdmin(filters: IncidentListFilters) {
+    const base = adminIncidentWhere();
     return prisma.incident.findMany({
       where: {
-        ...(filters.status && { status: filters.status }),
+        ...base,
+        ...(filters.status ? { status: filters.status } : {}),
         ...(filters.priority && { priority: filters.priority }),
         ...(filters.categoryId && { categoryId: filters.categoryId }),
       },
       orderBy: { createdAt: "desc" },
       include: {
         category: true,
+        serviceDepartment: { select: { id: true, nameAr: true, nameEn: true, code: true } },
         creator: { select: { id: true, fullName: true } },
         technician: { select: { id: true, fullName: true } },
       },
@@ -84,12 +95,12 @@ export class IncidentRepository {
   }
 
   async findSimilarOpenByTitle(title: string, excludeId?: number) {
-    const normalized = title.trim().toLowerCase();
+    const trimmed = title.trim();
     return prisma.incident.findFirst({
       where: {
         id: excludeId ? { not: excludeId } : undefined,
         status: { notIn: ["CLOSED", "RESOLVED"] },
-        title: { equals: title, mode: "insensitive" },
+        title: { equals: trimmed, mode: "insensitive" },
       },
     });
   }

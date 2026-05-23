@@ -32,6 +32,8 @@ enum NotificationType {
   NEW_COMMENT
   ESCALATION
   ASSIGNED
+  INCIDENT_CREATED
+  SLA_WARNING
 }
 
 model User {
@@ -49,8 +51,25 @@ model User {
   knowledgeArticles  KnowledgeBase[]  @relation("KbAuthor")
   auditLogs          AuditLog[]
   notifications      Notification[]
+  defaultForDepartment ServiceDepartment? @relation("DepartmentDefaultTechnician")
 
   @@map("users")
+}
+
+/** Organizational service desk unit — routes incidents to one default technician. */
+model ServiceDepartment {
+  id                  Int      @id @default(autoincrement())
+  code                String   @unique
+  nameAr              String   @map("name_ar")
+  nameEn              String   @map("name_en")
+  sortOrder           Int      @default(0) @map("sort_order")
+  isActive            Boolean  @default(true) @map("is_active")
+  defaultTechnicianId String?  @unique @map("default_technician_id") @db.Uuid
+
+  defaultTechnician User?      @relation("DepartmentDefaultTechnician", fields: [defaultTechnicianId], references: [id])
+  incidents         Incident[]
+
+  @@map("service_departments")
 }
 
 model Category {
@@ -72,15 +91,18 @@ model Incident {
   priority     IncidentPriority
   status       IncidentStatus    @default(NEW)
   creatorId    String            @map("creator_id") @db.Uuid
-  technicianId String?           @map("technician_id") @db.Uuid
-  categoryId   Int               @map("category_id")
-  createdAt    DateTime          @default(now()) @map("created_at")
-  updatedAt    DateTime          @updatedAt @map("updated_at")
-  resolvedAt   DateTime?         @map("resolved_at")
+  technicianId         String?  @map("technician_id") @db.Uuid
+  serviceDepartmentId  Int?     @map("service_department_id")
+  categoryId           Int      @map("category_id")
+  resolutionSummary    String?  @map("resolution_summary") @db.Text
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+  resolvedAt           DateTime? @map("resolved_at")
 
-  creator    User   @relation("IncidentCreator", fields: [creatorId], references: [id])
-  technician User?  @relation("IncidentTechnician", fields: [technicianId], references: [id])
-  category   Category @relation(fields: [categoryId], references: [id])
+  creator           User              @relation("IncidentCreator", fields: [creatorId], references: [id])
+  technician        User?             @relation("IncidentTechnician", fields: [technicianId], references: [id])
+  serviceDepartment ServiceDepartment? @relation(fields: [serviceDepartmentId], references: [id])
+  category          Category          @relation(fields: [categoryId], references: [id])
 
   comments    Comment[]
   attachments Attachment[]
@@ -92,6 +114,7 @@ model Incident {
 
   @@index([creatorId])
   @@index([technicianId])
+  @@index([serviceDepartmentId])
   @@index([status])
   @@index([categoryId])
   @@map("incidents")
@@ -150,6 +173,7 @@ model SlaManagement {
   escalationLevel   Int       @default(0) @map("escalation_level")
   isEscalated       Boolean   @default(false) @map("is_escalated")
   lastEscalatedAt   DateTime? @map("last_escalated_at")
+  warningSentAt     DateTime? @map("warning_sent_at")
 
   incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
 

@@ -25,6 +25,12 @@ cp .env.example backend/.env
 npm run prisma:migrate -w backend
 npm run prisma:seed -w backend
 
+# If demo logins fail (401), restore accounts without wiping data:
+npm run seed:demo-users -w backend
+
+# Optional: add the 10 Arabic KB articles (skips duplicates)
+npm run seed:kb -w backend
+
 # 5. Run API and UI (separate terminals)
 npm run dev:backend
 npm run dev:frontend
@@ -51,7 +57,7 @@ npm run dev:frontend
 | `npm run lint` | ESLint both packages |
 | `npm run test` | Vitest (backend + frontend) |
 
-Backend-only: `npm run prisma:generate -w backend`, `npm run prisma:migrate -w backend`, `npm run prisma:seed -w backend`, `npm run worker:sla -w backend`.
+Backend-only: `npm run prisma:generate -w backend`, `npm run prisma:migrate -w backend`, `npm run prisma:seed -w backend`, `npm run seed:demo-users -w backend`, `npm run seed:kb -w backend`, `npm run worker:sla -w backend`.
 
 E2E (requires API + DB running): `npm run test:e2e:install` then `npm run test:e2e`.
 
@@ -67,7 +73,9 @@ Copy [`.env.example`](.env.example) to `backend/.env`.
 | `PORT` | No | API port, default `4000` |
 | `NODE_ENV` | No | `development` \| `production` \| `test` |
 | `CORS_ORIGINS` | No | Comma-separated allowed origins |
-| `AI_PROVIDER` | No | `stub` or `enhanced` (no external API) |
+| `AI_PROVIDER` | No | `stub`, `enhanced` (local rules), or `gemini` (Google AI Studio) |
+| `GOOGLE_AI_API_KEY` | When `gemini` | API key from [Google AI Studio](https://aistudio.google.com/apikey) — set only in `backend/.env` |
+| `GEMINI_MODEL` | No | Default `gemini-2.0-flash` |
 | `SLA_CRON_IN_API` | No | `true` (default) runs escalation in API; `false` when using `worker:sla` |
 
 Frontend optional: copy `frontend/.env.example` to `frontend/.env` and set `VITE_API_URL` only if not using the Vite dev proxy.

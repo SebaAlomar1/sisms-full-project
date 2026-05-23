@@ -11,6 +11,8 @@ import { createIncidentsRouter } from "./routes/incidents.routes.js";
 import { createKnowledgeBaseRouter } from "./routes/knowledge-base.routes.js";
 import { createSystemRouter } from "./routes/system.routes.js";
 import { createDashboardRouter } from "./routes/dashboard.routes.js";
+import { createDepartmentsRouter } from "./routes/departments.routes.js";
+import { createAuditRouter } from "./routes/audit.routes.js";
 
 export function createExpressApp(deps: AppDependencies, existingApp?: Express): Express {
   const app = existingApp ?? express();
@@ -43,6 +45,8 @@ export function createExpressApp(deps: AppDependencies, existingApp?: Express): 
   );
   app.use("/api/knowledge-base", createKnowledgeBaseRouter(deps.knowledgeBaseService));
   app.use("/api/dashboard", createDashboardRouter(deps.dashboardService));
+  app.use("/api/departments", createDepartmentsRouter(deps.serviceDepartmentRepository));
+  app.use("/api/audit-logs", createAuditRouter(deps.auditService));
   app.use(
     "/api/system",
     createSystemRouter(deps.dashboardService, deps.notificationRepository, deps.slaPolicyService)

@@ -13,6 +13,10 @@ const technicianCreateSchema = z.object({
   department: z.string().min(1),
 });
 
+const updateRoleSchema = z.object({
+  role: z.enum(["EMPLOYEE", "TECHNICIAN", "ADMIN"]),
+});
+
 export function createUsersRouter(userService: UserService): Router {
   const router = Router();
 
@@ -33,6 +37,51 @@ export function createUsersRouter(userService: UserService): Router {
       try {
         const list = await userService.listTechnicians();
         res.json(list);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.get(
+    "/",
+    authMiddleware,
+    requireRoles("ADMIN"),
+    async (_req: Request, res: Response, next: NextFunction) => {
+      try {
+        const list = await userService.listAllUsers();
+        res.json(list);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.delete(
+    "/:id",
+    authMiddleware,
+    requireRoles("ADMIN"),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const userId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+        await userService.deleteUser(req.user!.sub, userId);
+        res.status(204).send();
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.patch(
+    "/:id/role",
+    authMiddleware,
+    requireRoles("ADMIN"),
+    validateBody(updateRoleSchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const userId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+        const updated = await userService.updateUserRole(req.user!.sub, userId, req.body.role);
+        res.json(updated);
       } catch (e) {
         next(e);
       }

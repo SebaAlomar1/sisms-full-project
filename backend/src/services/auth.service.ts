@@ -27,7 +27,7 @@ export class AuthService {
       role: "EMPLOYEE",
       department: input.department,
     });
-    return this.issueToken(user.id, user.email, user.role);
+    return this.issueToken(user);
   }
 
   async login(email: string, password: string) {
@@ -40,13 +40,20 @@ export class AuthService {
     if (!ok) {
       throw new AppError(401, "Invalid credentials");
     }
-    return this.issueToken(user.id, user.email, user.role);
+    return this.issueToken(user);
   }
 
-  private issueToken(sub: string, email: string, role: Role) {
+  private issueToken(user: { id: string; email: string; role: Role }) {
     const env = getEnv();
     const options = { expiresIn: env.JWT_EXPIRES_IN } as SignOptions;
-    const token = jwt.sign({ sub, email, role }, env.JWT_SECRET, options);
-    return { token, user: { id: sub, email, role } };
+    const token = jwt.sign(
+      { sub: user.id, email: user.email, role: user.role },
+      env.JWT_SECRET,
+      options
+    );
+    return {
+      token,
+      user: { id: user.id, email: user.email, role: user.role },
+    };
   }
 }

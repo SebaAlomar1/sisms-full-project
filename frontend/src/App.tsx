@@ -3,6 +3,7 @@ import { I18nextProvider } from "react-i18next";
 import { Provider } from "react-redux";
 import { LocaleSync } from "./components/i18n/LocaleSync";
 import { ThemeSync } from "./components/theme/ThemeSync";
+import { AuthBootstrap } from "./components/auth/AuthBootstrap";
 import { SocketProvider } from "./socket/SocketProvider";
 import i18n from "./i18n/config";
 import { store } from "./store/store";
@@ -17,6 +18,7 @@ export function App() {
         <LocaleSync />
         <ThemeSync />
         <QueryClientProvider client={queryClient}>
+          <AuthBootstrap />
           <SocketProvider>
             <AppRouter />
           </SocketProvider>

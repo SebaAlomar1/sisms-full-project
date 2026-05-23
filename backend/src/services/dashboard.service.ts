@@ -1,4 +1,9 @@
 import type { Prisma, Role } from "@prisma/client";
+import {
+  activeIncidentStatusFilter,
+  adminIncidentWhere,
+  technicianIncidentWhere,
+} from "../domain/incident-access.js";
 import { AppError } from "../errors/AppError.js";
 import { AnalyticsRepository } from "../repositories/analytics.repository.js";
 
@@ -9,7 +14,7 @@ export class DashboardService {
   constructor(private readonly analytics: AnalyticsRepository) {}
 
   async getDashboard() {
-    const where: Prisma.IncidentWhereInput = {};
+    const where: Prisma.IncidentWhereInput = adminIncidentWhere();
     const [
       totalIncidents,
       slaBreaches,
@@ -59,8 +64,10 @@ export class DashboardService {
   }
 
   private incidentWhereForUser(userId: string, role: Role): Prisma.IncidentWhereInput {
-    if (role === "EMPLOYEE") return { creatorId: userId };
-    if (role === "TECHNICIAN") return { technicianId: userId };
+    if (role === "EMPLOYEE") {
+      return { creatorId: userId, status: activeIncidentStatusFilter() };
+    }
+    if (role === "TECHNICIAN") return technicianIncidentWhere(userId);
     throw new AppError(400, "Unsupported role for summary");
   }
 }

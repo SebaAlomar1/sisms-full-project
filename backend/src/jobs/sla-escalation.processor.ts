@@ -4,6 +4,9 @@ import { AuditService } from "../services/audit.service.js";
 import { NotificationService } from "../services/notification.service.js";
 import type { SlaPolicyService } from "../services/sla-policy.service.js";
 
+/** Hours before due date to send SLA_WARNING (also capped by remaining time in runDeadlineWarnings). */
+const DEFAULT_WARNING_LEAD_HOURS = 2;
+
 export class SlaEscalationProcessor {
   constructor(
     private readonly sla: SlaRepository,
@@ -14,6 +17,29 @@ export class SlaEscalationProcessor {
   ) {}
 
   async runOnce(now: Date = new Date()): Promise<void> {
+    await this.runDeadlineWarnings(now);
+    await this.runEscalations(now);
+  }
+
+  async runDeadlineWarnings(now: Date = new Date()): Promise<void> {
+    const leadMs = DEFAULT_WARNING_LEAD_HOURS * 60 * 60 * 1000;
+    const eligible = await this.sla.findEligibleForWarning({ now, leadMs });
+    if (eligible.length === 0) return;
+
+    const adminIds = await this.users.listIdsByRole("ADMIN");
+
+    for (const row of eligible) {
+      const incident = row.incident;
+      const targets = new Set<string>(adminIds);
+      targets.add(incident.creatorId);
+      if (incident.technicianId) targets.add(incident.technicianId);
+
+      await this.notifications.onSlaApproaching(incident, row.dueDate, [...targets]);
+      await this.sla.markWarningSent(row.id, now);
+    }
+  }
+
+  async runEscalations(now: Date = new Date()): Promise<void> {
     const { maxEscalationLevel, cooldownHours } = await this.policy.escalationConfig();
     const cooldownMs = cooldownHours * 60 * 60 * 1000;
     const eligible = await this.sla.findEligibleForEscalation({

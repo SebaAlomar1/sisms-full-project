@@ -125,9 +125,9 @@ export function DashboardCharts({
                       borderRadius: 8,
                       color: c.tooltipLabel,
                     }}
-                    formatter={(value: number | string, _n, p) => [
-                      value,
-                      statusLabel(String(p.payload?.status ?? p.payload?.name ?? "")),
+                    formatter={(value, _n, p) => [
+                      value ?? 0,
+                      statusLabel(String(p?.payload?.status ?? p?.payload?.name ?? "")),
                     ]}
                   />
                   <Legend formatter={(value) => statusLabel(String(value))} />
@@ -160,7 +160,7 @@ export function DashboardCharts({
                       borderRadius: 8,
                       color: c.tooltipLabel,
                     }}
-                    formatter={(value: number | string) => [value, t("analytics.createdCount")]}
+                    formatter={(value) => [value ?? 0, t("analytics.createdCount")]}
                     labelFormatter={(label) => formatDay(String(label))}
                   />
                   <Legend />

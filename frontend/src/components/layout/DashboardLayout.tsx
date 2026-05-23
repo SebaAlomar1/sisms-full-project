@@ -85,10 +85,15 @@ export function DashboardLayout({
   const desktopWidth = collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED;
   const isRtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
   const hiddenX = isRtl ? SIDEBAR_EXPANDED : -SIDEBAR_EXPANDED;
+  const iconOnlySidebar = collapsed && !mobileOpen;
+  const sidebarWidthPx = isMobile ? 0 : desktopWidth;
 
   return (
     <RealtimeShell>
-      <div className={`app-mesh flex ${shellDashboard}`}>
+      <div
+        className={`app-mesh dashboard-shell flex ${shellDashboard}`}
+        style={{ "--dash-sidebar-w": `${sidebarWidthPx}px` } as React.CSSProperties}
+      >
         <AnimatePresence>
           {mobileOpen ? (
             <motion.button
@@ -108,6 +113,7 @@ export function DashboardLayout({
         <motion.aside
           id={sidebarId}
           aria-label={brandLabel}
+          data-sidebar-collapsed={iconOnlySidebar ? "true" : "false"}
           className={`fixed inset-y-0 start-0 z-50 flex shrink-0 flex-col ${aside} md:static md:z-auto`}
           initial={false}
           animate={{
@@ -117,14 +123,14 @@ export function DashboardLayout({
           transition={{ type: "spring", stiffness: 420, damping: 36 }}
         >
           <div
-            className={`flex h-14 shrink-0 items-center border-b border-border ${collapsed && !mobileOpen ? "justify-center px-0" : "px-3"}`}
+            className={`flex h-14 shrink-0 items-center border-b border-border ${iconOnlySidebar ? "justify-center px-0" : "px-3"}`}
           >
             <span
-              className={`inline-flex items-center text-sm font-semibold text-text-main ${collapsed && !mobileOpen ? "justify-center" : "min-w-0 gap-2"}`}
+              className={`inline-flex items-center text-sm font-semibold text-text-main ${iconOnlySidebar ? "justify-center" : "min-w-0 gap-2"}`}
             >
               <BrandIcon className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-              {!collapsed || mobileOpen ? (
-                <span className="truncate">{brandLabel}</span>
+              {!iconOnlySidebar ? (
+                <span className="sidebar-brand-label truncate">{brandLabel}</span>
               ) : null}
             </span>
           </div>
@@ -134,14 +140,14 @@ export function DashboardLayout({
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                title={collapsed && !mobileOpen ? item.label : undefined}
+                title={iconOnlySidebar ? item.label : undefined}
                 onClick={() => {
                   if (window.matchMedia("(max-width: 767px)").matches) {
                     dispatch(setSidebarOpen(false));
                   }
                 }}
                 className={({ isActive }) =>
-                  `${navLink} group relative ${collapsed && !mobileOpen ? sidebarNavItemCollapsed : ""} ${isActive ? navLinkActive : ""}`
+                  `${navLink} group relative ${iconOnlySidebar ? sidebarNavItemCollapsed : ""} ${isActive ? navLinkActive : ""}`
                 }
               >
                 {({ isActive }) => (
@@ -150,10 +156,10 @@ export function DashboardLayout({
                       className={isActive ? navLinkIconActive : navLinkIcon}
                       aria-hidden
                     />
-                    {!collapsed || mobileOpen ? (
-                      <span className="truncate">{item.label}</span>
+                    {!iconOnlySidebar ? (
+                      <span className="sidebar-nav-label truncate">{item.label}</span>
                     ) : null}
-                    {collapsed && !mobileOpen ? (
+                    {iconOnlySidebar ? (
                       <span className={sidebarTooltip} role="tooltip">
                         {item.label}
                       </span>
@@ -165,8 +171,8 @@ export function DashboardLayout({
           </nav>
         </motion.aside>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <header className={`${glassHeader} shrink-0`}>
+        <div className="dashboard-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pt-14">
+          <header className={glassHeader}>
             <button
               type="button"
               className={`${iconBtn} md:hidden`}
