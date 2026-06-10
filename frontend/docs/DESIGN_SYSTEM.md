@@ -1,4 +1,4 @@
-# SISMS Design System
+# Balagh Design System
 
 Centralized theme for the React + Tailwind v4 frontend. Colors are defined once and consumed via CSS variables, Tailwind utilities, and semantic class compositions.
 

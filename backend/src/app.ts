@@ -16,7 +16,12 @@ import { createAuditRouter } from "./routes/audit.routes.js";
 
 export function createExpressApp(deps: AppDependencies, existingApp?: Express): Express {
   const app = existingApp ?? express();
-  const corsOrigins = resolveCorsOrigins(getEnv());
+  const env = getEnv();
+  const corsOrigins = resolveCorsOrigins(env);
+
+  if (env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+  }
 
   app.use(
     cors({

@@ -10,10 +10,14 @@ export function TechnicianLayout() {
       sidebarId="tech-sidebar"
       brandLabel={t("tech.brand")}
       BrandIcon={ListTodo}
-      navItems={[
+      navSections={[
+        {
+          items: [
         { to: "/tech", icon: LayoutDashboard, label: t("tech.navDashboard"), end: true },
         { to: "/tech/incidents", icon: ListTodo, label: t("tech.navIncidents") },
         { to: "/tech/kb/draft", icon: BookMarked, label: t("tech.navKbDraft") },
+          ],
+        },
       ]}
     />
   );

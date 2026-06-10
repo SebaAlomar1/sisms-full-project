@@ -1,18 +1,17 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import axios from "axios";
 import type { TFunction } from "i18next";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Building2, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { api } from "../api/axios";
 import { useAppDispatch } from "../hooks/useAppSelector";
 import { setCredentials } from "../store/authSlice";
 import type { AuthUser } from "../types/auth";
 import { homePathForRole } from "../utils/authPaths";
-import { Button } from "../components/ui/Button";
-import { Input } from "../components/ui/Input";
-import { Label } from "../components/ui/Label";
-import { authCard, authShell, btnLink, card, mutedText, pageTitleLg, textError } from "../theme/classes";
+import { AuthScreenShell } from "../components/auth/AuthScreenShell";
+import { PublicIconField, PublicPasswordField } from "../components/public/PublicUi";
 
 type Form = {
   fullName: string;
@@ -23,9 +22,7 @@ type Form = {
 
 function formatError(e: unknown, t: TFunction): string {
   if (axios.isAxiosError(e)) {
-    if (e.code === "ERR_NETWORK" || e.message === "Network Error") {
-      return t("errors.networkShort");
-    }
+    if (e.code === "ERR_NETWORK" || e.message === "Network Error") return t("errors.networkShort");
     const body = e.response?.data as { error?: { message?: string; details?: unknown } } | undefined;
     if (body?.error?.message === "Validation failed" && body.error.details) {
       return t("errors.validation", { details: JSON.stringify(body.error.details) });
@@ -45,59 +42,98 @@ export function RegisterPage() {
     defaultValues: { fullName: "", email: "", password: "", department: "" },
   });
 
-  const onSubmit = handleSubmit(async (values) => {
+  const processRegister = handleSubmit(async (values) => {
     setError(null);
     try {
-      const { data } = await api.post<{ token: string; user: AuthUser }>("/api/auth/register", {
+      const { data } = await api.post<{ user: AuthUser }>("/api/auth/register", {
         ...values,
         email: values.email.trim(),
       });
-      dispatch(setCredentials({ token: data.token, user: data.user }));
+      dispatch(setCredentials({ user: data.user }));
       navigate(homePathForRole(data.user.role), { replace: true });
     } catch (e) {
       setError(formatError(e, t));
     }
   });
 
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void processRegister(event);
+  };
+
+  const isBusy = formState.isSubmitting;
+  const fullName = register("fullName", { required: true });
+  const email = register("email", { required: true });
+  const department = register("department", { required: true });
+  const password = register("password", { required: true, minLength: 8 });
+
   return (
-    <div className={authShell}>
-      <div className={`${authCard} ${card} p-6 sm:p-8 shadow-card-hover`}>
-      <h1 className={pageTitleLg}>{t("auth.registerTitle")}</h1>
-      <p className={`mt-2 ${mutedText}`}>{t("auth.registerHint")}</p>
-      <form className="mt-8 space-y-4" onSubmit={onSubmit}>
-        <div>
-          <Label htmlFor="fullName">{t("auth.fullName")}</Label>
-          <Input id="fullName" autoComplete="name" {...register("fullName", { required: true })} />
-        </div>
-        <div>
-          <Label htmlFor="email">{t("auth.email")}</Label>
-          <Input id="email" type="email" autoComplete="email" {...register("email", { required: true })} />
-        </div>
-        <div>
-          <Label htmlFor="department">{t("auth.department")}</Label>
-          <Input id="department" {...register("department", { required: true })} />
-        </div>
-        <div>
-          <Label htmlFor="password">{t("auth.passwordMin")}</Label>
-          <Input id="password" type="password" autoComplete="new-password" {...register("password", { required: true, minLength: 8 })} />
-        </div>
-        {error ? <p className={textError}>{error}</p> : null}
-        <Button type="submit" disabled={formState.isSubmitting}>
-          {formState.isSubmitting ? t("auth.creating") : t("auth.createAccount")}
-        </Button>
+    <AuthScreenShell
+      ariaBusy={isBusy}
+      title={t("auth.registerTitle")}
+      hint={t("auth.registerHint")}
+      variant="register"
+    >
+      <form className="portal-auth-form" onSubmit={onSubmit} noValidate autoComplete="off">
+        <PublicIconField
+          id="fullName"
+          autoComplete="name"
+          icon={UserRound}
+          label={t("auth.fullName")}
+          placeholder={t("auth.fullName")}
+          name={fullName.name}
+          ref={fullName.ref}
+          onBlur={fullName.onBlur}
+          onChange={fullName.onChange}
+        />
+        <PublicIconField
+          id="department"
+          icon={Building2}
+          label={t("auth.department")}
+          placeholder={t("auth.departmentPlaceholder")}
+          name={department.name}
+          ref={department.ref}
+          onBlur={department.onBlur}
+          onChange={department.onChange}
+        />
+        <PublicIconField
+          id="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          icon={Mail}
+          label={t("auth.email")}
+          placeholder={t("auth.emailPlaceholder")}
+          name={email.name}
+          ref={email.ref}
+          onBlur={email.onBlur}
+          onChange={email.onChange}
+        />
+        <PublicPasswordField
+          id="password"
+          autoComplete="new-password"
+          icon={LockKeyhole}
+          label={t("auth.passwordMin")}
+          placeholder={t("auth.passwordPlaceholder")}
+          name={password.name}
+          ref={password.ref}
+          onBlur={password.onBlur}
+          onChange={password.onChange}
+        />
+
+        {error ? <p className="portal-alert portal-alert--error">{error}</p> : null}
+
+        <button type="submit" className="portal-auth-submit" disabled={isBusy}>
+          {isBusy ? t("auth.creating") : t("auth.createAccount")}
+        </button>
       </form>
-      <p className={`mt-6 ${mutedText}`}>
+
+      <p className="portal-auth-footer">
         {t("auth.haveAccount")}{" "}
-        <Link className={btnLink} to="/login">
+        <Link className="portal-auth-link" to="/login">
           {t("auth.signInLink")}
         </Link>
       </p>
-      <p className={`mt-4 text-center ${mutedText}`}>
-        <Link className="hover:text-text-main" to="/">
-          {t("auth.backHome")}
-        </Link>
-      </p>
-      </div>
-    </div>
+    </AuthScreenShell>
   );
 }

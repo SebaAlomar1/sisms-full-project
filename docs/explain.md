@@ -1,650 +1,881 @@
-# SISMS — شرح المشروع الكامل (من البداية حتى الآن)
+# بلاغ (Balagh) — الشرح الشامل للمشروع
 
-**SISMS** (Smart Incident & Service Management System) هو نظام ويب مؤسسي لإدارة **البلاغات والحوادث الخدمية**: من إبلاغ الموظف، مرورًا بالتوجيه التلقائي لفني القسم المناسب، ومعالجة البلاغ وإغلاقه، وصولًا إلى رقابة المدير عبر سجل التدقيق وقاعدة المعرفة والتحليلات.
-
-هذا الملف يشرح **كل جزء من المشروع** كما هو مُنفَّذ في الكود اليوم — وليس نسخة قديمة كان فيها المدير يُسند الفني يدويًا من صفحة البلاغ.
-
-**عناوين التشغيل المحلية المعتادة:**
-
-| المكوّن | العنوان |
-|---------|---------|
-| الواجهة (React) | http://localhost:5173 |
-| الخادم (API + Socket.IO) | http://localhost:4000 |
-| فحص صحة API | http://localhost:4000/health |
+> **آخر تحديث:** يعكس هذه الوثيقة الحالة الفعلية للكود في المستودع (Frontend + Backend + قاعدة البيانات).  
+> **لغة الوثيقة:** عربية مع مصطلحات تقنية إنجليزية بين قوسين حيث يلزم.
 
 ---
 
 ## فهرس المحتويات
 
-1. [فكرة المشروع والهدف](#1-فكرة-المشروع-والهدف)
-2. [المؤسسة والأقسام الخدمية](#2-المؤسسة-والأقسام-الخدمية)
-3. [جميع الأدوار في النظام](#3-جميع-الأدوار-في-النظام)
-4. [سير العمل خطوة بخطوة](#4-سير-العمل-خطوة-بخطوة)
-5. [حالات البلاغ ودورة الحياة](#5-حالات-البلاغ-ودورة-الحياة)
-6. [قاعدة المعرفة (Knowledge Base)](#6-قاعدة-المعرفة-knowledge-base)
-7. [وحدات النظام الأخرى](#7-وحدات-النظام-الأخرى)
-8. [خريطة الواجهات والمسارات](#8-خريطة-الواجهات-والمسارات)
-9. [قاعدة البيانات](#9-قاعدة-البيانات)
-10. [التقنيات المستخدمة](#10-التقنيات-المستخدمة)
-11. [الملحق العملي](#11-الملحق-العملي)
+1. [مقدمة وهوية المنصة](#1-مقدمة-وهوية-المنصة)
+2. [الأدوار وصلاحيات الوصول (RBAC)](#2-الأدوار-وصلاحيات-الوصول-rbac)
+3. [الواجهة العامة — قبل تسجيل الدخول](#3-الواجهة-العامة--قبل-تسجيل-الدخول)
+4. [واجهة المستخدم / المواطن (EMPLOYEE)](#4-واجهة-المستخدم--المواطن-employee)
+5. [واجهة الجهة المعنية (TECHNICIAN)](#5-واجهة-الجهة-المعنية-technician)
+6. [واجهة الموظف / الإدارة (ADMIN)](#6-واجهة-الموظف--الإدارة-admin)
+7. [الصفحات والمكوّنات المشتركة](#7-الصفحات-والمكوّنات-المشتركة)
+8. [الأقسام والفئات](#8-الأقسام-والفئات)
+9. [آلية عمل النظام — سير العمل الكامل](#9-آلية-عمل-النظام--سير-العمل-الكامل)
+10. [الواجهة الخلفية (Backend)](#10-الواجهة-الخلفية-backend)
+11. [قاعدة البيانات (Prisma / PostgreSQL)](#11-قاعدة-البيانات-prisma--postgresql)
+12. [التقنيات المستخدمة](#12-التقنيات-المستخدمة)
+13. [الاختبارات وضمان الجودة](#13-الاختبارات-وضمان-الجودة)
+14. [التشغيل المحلي والحسابات التجريبية](#14-التشغيل-المحلي-والحسابات-التجريبية)
+15. [ملحق: خريطة هيكل المشروع](#15-ملحق-خريطة-هيكل-المشروع)
 
 ---
 
-## 1. فكرة المشروع والهدف
+## 1. مقدمة وهوية المنصة
 
-### 1.1 ما هو SISMS؟
+### 1.1 ما هي بلاغ؟
 
-نظام **بلاغات** يربط ثلاثة أطراف رئيسية داخل المؤسسة:
+**بلاغ (Balagh)** منصة رقمية لاستقبال **البلاغات العامة والطوارئ**، وتوجيهها عبر موظف اعتماد إلى **جهة معنية** منفذة، مع تتبع الحالة، واتفاقيات مستوى الخدمة (SLA)، وتدقيق (Audit)، وتحليلات إدارية.
 
-| الطرف | الدور في النظام |
-|-------|-----------------|
-| **الموظف** | يبلّغ عن مشكلة ويتابع بلاغه |
-| **فني القسم** | يستقبل البلاغ الموجَّه لقسمه، يعالجه، يغيّر الحالة، ويشرح ما أنجزه |
-| **المدير** | يراقب كل البلاغات، الإحصائيات، المستخدمين، و**سجل التدقيق** — دون تعديل حالة البلاغ |
+### 1.2 الجمهور المستهدف
 
-بالإضافة إلى ذلك يعمل في الخلفية **نظام مساعد**: تصنيف ذكي (AI)، اتفاقيات مستوى الخدمة (SLA)، إشعارات فورية (Socket.IO)، وقاعدة معرفة للمساعدة الذاتية.
+| الفئة | الدور في النظام |
+|--------|------------------|
+| مواطن / مستخدم | إرسال بلاغ ومتابعته |
+| موظف اعتماد | مراجعة البلاغ واختيار الجهة المعنية |
+| جهة معنية | تنفيذ الإجراءات الميدانية وتحديث الحالة والإغلاق |
+| مسؤول نظام | إدارة المستخدمين، SLA، KB، التدقيق، التحليلات |
 
-### 1.2 لماذا وُجد المشروع؟
+### 1.3 هيكل المستودع (Monorepo)
 
-- **قناة واحدة** للإبلاغ بدل الرسائل العشوائية.
-- **توجيه تلقائي** حسب نوع المشكلة (قسم المعلوماتية، المالية، الكهرباء، …) دون انتظار قرار المدير.
-- **شفافية**: الموظف والمدير يريان الحالة والفني المسؤول.
-- **مساءلة**: كل إجراء مهم يُسجَّل في `audit_logs`.
-- **معرفة متراكمة**: مقالات حلول متكررة في قاعدة المعرفة.
+المشروع workspace واحد يضم حزمتين رئيسيتين:
 
-### 1.3 كيف يعمل بشكل عام؟
+| المسار | الوصف |
+|--------|--------|
+| `frontend/` | تطبيق React (SPA) — المنفذ على المنفذ `5173` في التطوير |
+| `backend/` | API Express + Prisma — المنفذ `4000` |
+| `e2e/` | اختبارات Playwright |
+| `docs/` | توثيق (هذا الملف) |
 
-```mermaid
-flowchart TB
-  subgraph public [منطقة عامة]
-    Visitor[زائر]
-    KB_Public[قاعدة المعرفة المنشورة]
-  end
-  subgraph employee_flow [موظف]
-    Emp[موظف EMPLOYEE]
-    Report[نموذج بلاغ + اختيار قسم]
-  end
-  subgraph routing [توجيه مؤسسي]
-    Dept[ServiceDepartment]
-    AutoAssign[تعيين فني القسم تلقائياً]
-  end
-  subgraph tech_flow [فني]
-    Tech[فني TECHNICIAN]
-    Status[تحديث الحالة + شرح الحل]
-  end
-  subgraph admin_flow [مدير]
-    Admin[مدير ADMIN]
-    Audit[سجل التدقيق]
-    Dash[تحليلات]
-  end
-  subgraph system [خلفية]
-    AI[تصنيف AI]
-    SLA[SLA وتصعيد]
-    Notify[إشعارات + Socket.IO]
-  end
-  Visitor --> KB_Public
-  Emp --> Report
-  Report --> Dept
-  Dept --> AutoAssign
-  AutoAssign --> Tech
-  Report --> AI
-  AI --> SLA
-  Tech --> Status
-  Status --> Notify
-  Notify --> Emp
-  Notify --> Admin
-  Admin --> Audit
-  Admin --> Dash
-```
+**سكربتات الجذر** (`package.json`):
+
+| الأمر | الغرض |
+|--------|--------|
+| `npm run dev:frontend` | تشغيل Vite |
+| `npm run dev:backend` | تشغيل API مع `tsx watch` |
+| `npm run build` | بناء الحزمتين |
+| `npm run lint` | ESLint + typecheck للواجهة |
+| `npm run test` | Vitest (backend + frontend) |
+| `npm run worker:sla` | عامل SLA منفصل (عند تعطيل cron داخل API) |
+| `npm run test:e2e` | Playwright E2E |
 
 ---
 
-## 2. المؤسسة والأقسام الخدمية
+## 2. الأدوار وصلاحيات الوصول (RBAC)
 
-المؤسسة ليست «فريق IT واحد» فقط: النظام يعرّف **خمسة أقسام خدمية** (`service_departments`). لكل قسم **فني افتراضي واحد** (`defaultTechnicianId`). عند إنشاء البلاغ يختار الموظف القسم، فيُوجَّه البلاغ **مباشرة** إلى ذلك الفني فقط.
+### 2.1 تعيين الأدوار في قاعدة البيانات
 
-| الرمز | الاسم العربي | البريد (فني القسم) |
-|-------|--------------|-------------------|
-| `IT` | قسم المعلوماتية والبرمجة والأمن السيبراني | `tech-it@sisms.local` |
-| `ADMIN_FINANCE` | قسم الإدارة والتعاملات المالية | `tech-finance@sisms.local` |
-| `ENERGY` | قسم الكهرباء والإشراف على الطاقة البديلة | `tech-energy@sisms.local` |
-| `MAINTENANCE` | قسم الصيانة والتعامل مع الآلات | `tech-maintenance@sisms.local` |
-| `RECEPTION` | قسم الضيافة واستقبال الزوار | `tech-reception@sisms.local` |
+يُخزَّن الدور في حقل `User.role` من نوع enum `Role`:
 
-**كلمة المرور لجميع حسابات الفنيين أعلاه (بعد البذر):** `Password123!`
+| قيمة Prisma | الاسم في الواجهة العربية | المسار الافتراضي بعد الدخول |
+|-------------|---------------------------|------------------------------|
+| `EMPLOYEE` | مستخدم / مواطن | `/employee` |
+| `ADMIN` | موظف اعتماد وتوجيه (+ صلاحيات إدارية) | `/admin` |
+| `TECHNICIAN` | جهة معنية / فني ميداني | `/tech` |
 
-**أمر تهيئة الأقسام والفنيين:**
+> **ملاحظة مهمة:** اسم `EMPLOYEE` في الكود يعني **المواطن المُبلِّغ**، وليس موظف الحكومة. موظف الاعتماد مخزّن كـ `ADMIN`.
 
-```bash
-npm run seed:org -w backend
-```
+### 2.2 حماية المسارات في الواجهة
 
-المصدر في الكود: `backend/src/domain/org-departments.ts` و`backend/src/test/ensureOrgDepartments.ts`.
+- الملف: `frontend/src/routes/ProtectedRoute.tsx`
+- يتحقق من وجود JWT في Redux (`authSlice`) ومن تطابق `roles` المطلوبة.
+- عند فشل المصادقة: إعادة توجيه إلى `/login` مع حفظ `location.state.from`.
+- عند دور غير مصرح: إعادة توجيه إلى `homePathForRole` (`frontend/src/utils/authPaths.ts`).
 
----
+### 2.3 المصادقة (Authentication)
 
-## 3. جميع الأدوار في النظام
-
-### 3.1 الزائر (Visitor) — بدون حساب
-
-**من هو؟** أي شخص يفتح الموقع دون تسجيل دخول.
-
-**ماذا يفعل؟**
-
-- يقرأ الصفحة الرئيسية `/`.
-- يبحث في **قاعدة المعرفة** `/kb` (مقالات **منشورة** فقط).
-- يمكنه الذهاب إلى `/login` أو `/register`.
-
-**ماذا لا يفعل؟**
-
-- لا ينشئ بلاغات.
-- لا يرى لوحات الموظف/الفني/المدير.
+- **تسجيل الدخول:** `POST /api/auth/login` → JWT.
+- **التسجيل:** `POST /api/auth/register` → يُنشئ مستخدمًا بدور `EMPLOYEE` افتراضيًا.
+- التخزين: `localStorage` عبر Redux (`setCredentials`).
+- كل طلب API محمي يمر عبر middleware يفك تشفير JWT في Backend.
 
 ---
 
-### 3.2 الموظف (EMPLOYEE)
+## 3. الواجهة العامة — قبل تسجيل الدخول
 
-**من هو؟** موظف المؤسسة يواجه مشكلة ويريد الإبلاغ عنها ومتابعة طلبه.
+جميع الصفحات التالية تستخدم **`PublicLayout`** (`frontend/src/components/layout/PublicLayout.tsx`).
 
-**ماذا يفعل؟**
+### 3.1 العناصر المشتركة للواجهة العامة
 
-1. يسجّل الدخول أو ينشئ حسابًا من `/register` (دور **EMPLOYEE** فقط).
-2. يذهب إلى **الإبلاغ عن مشكلة** `/employee/report`.
-3. يختار **القسم** المناسب (إلزامي)، ثم يملأ العنوان والموقع والوصف ويمكنه إرفاق صورة.
-4. يتابع بلاغاته في `/employee/incidents` وتفاصيل كل بلاغ في `/employee/incidents/:id`.
-5. يبحث في قاعدة المعرفة من `/employee/knowledge`.
-6. يضيف **تعليقات** و**مرفقات** على بلاغه (حسب الصلاحيات).
+| المكوّن | الملف | الوظيفة |
+|---------|------|---------|
+| التخطيط العام | `PublicLayout.tsx` | Header ثابت + محتوى + Footer (ما عدا login/register) |
+| الخلفية | `PublicBackdrop.tsx` | صورة مدينة + طبقة داكنة ~45% (`login-page-scrim-auth`) + bokeh |
+| الشريط العلوي | `MainNav.tsx` | شعار بلاغ، روابط (الرئيسية، KB، دخول، تسجيل)، تبديل لغة/ثيم |
+| التذييل | `PublicFooter.tsx` | حقوق النشر + روابط (خصوصية، دعم، تواصل) |
+| تخطي المحتوى | `skipLink` | رابط وصول سريع لـ `#main-content` |
 
-**ماذا لا يفعل؟**
-
-- لا يغيّر **حالة** البلاغ (مثل `IN_PROGRESS` → `RESOLVED`) — هذا للفني فقط.
-- لا يرى بلاغات زملائه.
-- لا يدير المستخدمين أو إعدادات SLA.
-
-**أهم المسارات:** `/employee`, `/employee/report`, `/employee/incidents`, `/employee/incidents/:id`, `/employee/knowledge`.
+**الخلفية موحّدة** على `/` و `/kb` و `/login` و `/register` — نفس أسلوب صفحة تسجيل الدخول.
 
 ---
 
-### 3.3 الفني (TECHNICIAN)
+### 3.2 الصفحة الرئيسية `/`
 
-**من هو؟** مسؤول معالجة البلاغات **الموجَّهة لقسمه** — فني واحد لكل قسم في التهيئة الافتراضية.
+**الملف:** `frontend/src/pages/HomePage.tsx`
 
-**ماذا يفعل؟**
+**الهدف:** تعريف الزائر بالمنصة ودعوته للتسجيل أو الدخول أو تصفح قاعدة المعرفة.
 
-1. يرى في `/tech/incidents` **فقط** البلاغات المعيّنة له (`technicianId = معرّفه`).
-2. يفتح البلاغ ويغيّر الحالة ضمن انتقالات مسموحة (انظر القسم 5).
-3. عند الحل أو الإغلاق يكتب **شرح ما تم إنجازه** (`resolutionSummary` — إلزامي عند `CLOSED`).
-4. يضيف تعليقات ومرفقات.
-5. يمكنه إنشاء **مسودة** مقال لقاعدة المعرفة من `/tech/kb/draft`.
+**العناصر:**
 
-**ماذا لا يفعل؟**
+- **قسم Hero (البطل):**
+  - شارة: «حوادث وطوارئ عامة»
+  - عنوان عربي كبير بتدرج لوني (أزرق → بنفسجي) وخط Tajawal Bold
+  - وصف موسّع عن المنصة
+  - عبارة تحفيزية فوق الأزرار (CTA lead)
+  - أزرار: إنشاء حساب (بارز)، تسجيل دخول، تصفح KB — أو الانتقال للوحة التحكم إن كان المستخدم مسجّلًا
+  - أيقونات شفافة عائمة (Settings, Radio, Building, Shield, BookOpen)
+  - حركات دخول: `HeroReveal`, `FadeIn` (Framer Motion)
 
-- لا يرى بلاغات فنيّي أقسام أخرى.
-- لا ينشر مقالات KB مباشرة — **النشر للمدير**.
-- لا يدير المستخدمين على مستوى المؤسسة.
+- **قسم الميزات:** ثلاث بطاقات زجاجية (`publicGlassCard`):
+  1. المستخدم — الإبلاغ والمتابعة
+  2. الجهة المعنية — الاستلام والتنفيذ
+  3. الموظف — المراجعة والتوجيه
 
-**أهم المسارات:** `/tech`, `/tech/incidents`, `/tech/incidents/:id`, `/tech/kb/draft`.
+**لا يستدعي API** — يقرأ حالة المصادقة من Redux فقط.
 
----
-
-### 3.4 المدير (ADMIN)
-
-**من هو؟** مسؤول النظام: إشراف، تحليلات، مستخدمين، إعدادات، ومراجعة ما فعل الفنيون.
-
-**ماذا يفعل؟**
-
-- يرى **كل البلاغات** غير المغلقة في `/admin/incidents`.
-- يفتح تفاصيل أي بلاغ: يرى القسم، الفني، الحالة، شرح الحل — **للعرض فقط** (لا يعدّل الحالة من الواجهة).
-- يتابع إجراءات الفريق في **سجل التدقيق** `/admin/audit`.
-- لوحة تحليلات `/admin`: مؤشرات، رسوم، أداء فنيين، إشعارات.
-- إدارة المستخدمين `/admin/users` وتغيير الأدوار وإنشاء فنيين.
-- اعتماد مقالات KB `/admin/kb/approval`.
-- ضبط سياسة SLA `/admin/sla`.
-
-**ماذا لا يفعل؟ (في سير العمل الحالي)**
-
-- **لا يُسند الفني يدويًا** من صفحة تفاصيل البلاغ — التوجيه يتم عند الإنشاء حسب القسم.
-- **لا يغيّر حالة البلاغ** عبر API (`PATCH .../status` مقصور على `TECHNICIAN`).
-
-**أهم المسارات:** `/admin`, `/admin/incidents`, `/admin/incidents/:id`, `/admin/audit`, `/admin/users`, `/admin/sla`, `/admin/kb/approval`.
+**مفاتيح i18n:** `home.*` في `frontend/src/locales/ar.json` و `en.json`.
 
 ---
 
-### 3.5 النظام (System) — عمليات تلقائية
+### 3.3 صفحة تسجيل الدخول `/login`
 
-| الوحدة | الوظيفة |
+**الملف:** `frontend/src/pages/LoginPage.tsx`
+
+**الهدف:** مصادقة المستخدم دون مغادرة التطبيق (SPA).
+
+**العناصر:**
+
+- غلاف `AuthScreenShell` — بطاقة زجاجية (`login-glass-card`) مع:
+  - لوحة جانبية على الشاشات الكبيرة (`AuthLoginAside`) — جملة تعريفية + أيقونات
+  - حقول بريد وكلمة مرور (`authFieldClass`)
+  - زر دخول بتدرج أزرق (`authSubmitBtnClass`)
+  - **حسابات تجريبية:** أزرار لتعبئة الحقول تلقائيًا (Citizen, Approver, Agency)
+  - رسالة جلسة نشطة + تسجيل خروج للتبديل بين الحسابات
+  - طبقة تحميل (`authOverlayBusy`) أثناء الطلب
+
+**آلية العمل:**
+
+1. `POST /api/auth/login` عبر `api` (Axios) — **ليس** `<form>` HTML لتجنب إعادة تحميل الصفحة.
+2. عند النجاح: `dispatch(setCredentials)` ثم `navigate` إلى `homePathForRole` أو `location.state.from`.
+3. في التطوير: `VITE_API_URL` فارغ → Vite **proxy** يوجّه `/api` إلى `localhost:4000`.
+
+**لا يُعرض Footer** على login/register.
+
+---
+
+### 3.4 صفحة التسجيل `/register`
+
+**الملف:** `frontend/src/pages/RegisterPage.tsx`
+
+**الحقول:** الاسم الكامل، البريد، كلمة المرور (8+ أحرف)، قسم (نص).
+
+**الآلية:** `POST /api/auth/register` → تسجيل دخول تلقائي → توجيه إلى `/employee`.
+
+**نفس الخلفية والغلاف** مثل Login (`AuthScreenShell` + `showAside`).
+
+---
+
+### 3.5 قاعدة المعرفة العامة `/kb`
+
+**الملف:** `frontend/src/pages/knowledge/KnowledgeSearchPage.tsx`  
+**الوضع:** `showVisitorChrome={true}`
+
+**الهدف:** البحث في مقالات KB المنشورة للزائر دون تسجيل.
+
+**التخطيط (شاشة كبيرة):**
+
+| العمود | المحتوى |
 |--------|---------|
-| **AI** | عند إنشاء بلاغ: اقتراح فئة (`Category`) وأولوية (`LOW` / `MEDIUM` / `HIGH`) |
-| **SLA** | حساب موعد استحقاق حسب الأولوية؛ تحذير قبل الموعد؛ تصعيد عند التأخير |
-| **الإشعارات** | حفظ في DB + دفع فوري عبر Socket.IO (`notification:new`) |
-| **الوقت الفعلي للبلاغات** | `incident:created`, `incident:updated` لتحديث القوائم |
-| **التدقيق** | تسجيل كل إجراء مهم في `audit_logs` |
+| يسار (Aside) | `KnowledgeKbAside` — عنوان «قاعدة المعرفة» + وصف دور KB + أيقونات شفافة |
+| يمين | عبارة فوق البحث + لوحة بحث + روابط (دخول / رئيسية) + نتائج |
+
+**البحث:**
+
+- `useKbSearch(query)` — يُنفَّذ فقط بعد الضغط على «بحث» (ليس live search).
+- `GET /api/knowledge-base/search?q=...` — يطابق العنوان والمحتوى (حتى 50 نتيجة).
+- عرض النتائج كبطاقات؛ النقر يفتح المقالة في نفس الصفحة.
+- زر إغلاق يمسح البحث والنتائج.
+
+**مفاتيح i18n:** `kb.*` — `mainLead`, `lead`, `asideTitle`, `asideLead`, إلخ.
 
 ---
 
-## 4. سير العمل خطوة بخطوة
+## 4. واجهة المستخدم / المواطن (EMPLOYEE)
 
-### 4.1 كيف ينشئ الموظف البلاغ؟
+**التخطيط:** `EmployeeLayout` → `DashboardLayout` مع شريط جانبي.
 
-| الخطوة | ماذا يحدث؟ |
-|--------|------------|
-| 1 | الموظف يفتح `/employee/report` |
-| 2 | يختار **القسم** من قائمة `GET /api/departments` |
-| 3 | يملأ: عنوان، موقع، وصف؛ ويمكن رفع صورة (اختياري) |
-| 4 | يضغط إرسال → `POST /api/incidents` مع `serviceDepartmentId` |
-| 5 | الخادم يتحقق من القسم ويجلب `defaultTechnicianId` |
-| 6 | **AI** يصنّف النص → فئة + أولوية |
-| 7 | يُنشأ البلاغ: `status = IN_PROGRESS`, `technicianId` = فني القسم |
-| 8 | يُنشأ سجل SLA، تحليل AI، وسجلات تدقيق |
-| 9 | إشعار للفني + المديرين؛ بث `incident:created` / `incident:updated` |
+**عناصر القائمة:**
 
-```mermaid
-sequenceDiagram
-  participant Emp as Employee
-  participant UI as ReportIncidentPage
-  participant API as Backend
-  participant Dept as ServiceDepartment
-  participant AI as AiAnalysis
-  participant Tech as Technician
-  participant Admin as Admin
-
-  Emp->>UI: اختيار قسم + نموذج
-  UI->>API: POST /api/incidents
-  API->>Dept: defaultTechnicianId
-  API->>AI: classify title/description
-  API->>API: create IN_PROGRESS + assign tech
-  API->>Tech: notification ASSIGNED
-  API->>Admin: notification INCIDENT_CREATED
-  API->>Emp: تفاصيل البلاغ
-```
+| المسار | التسمية | الأيقونة |
+|--------|---------|----------|
+| `/employee` | لوحة التحكم | LayoutDashboard |
+| `/employee/report` | إبلاغ جديد | ClipboardPlus |
+| `/employee/incidents` | بلاغاتي | ListTodo |
+| `/employee/knowledge` | قاعدة المعرفة | BookOpen |
 
 ---
 
-### 4.2 كيف يصل البلاغ للمدير؟
+### 4.1 لوحة التحكم `/employee`
 
-- فور الإنشاء يظهر في قائمة `/admin/incidents` (كل البلاغات ما عدا `CLOSED`).
-- يصل **إشعار** في جرس الإشعارات (`NotificationBell`) مع صوت (حسب الإعداد).
-- القائمة تُحدَّث فورًا عبر Socket (`incident:created` / `incident:updated`) دون إعادة تحميل كاملة.
-- في صفحة التفاصيل يرى: **القسم**، **الفني المسؤول**، **الحالة** (عرض فقط)، **شرح الحل** إن وُجد.
+**الملف:** `EmployeeHomePage.tsx`
 
-**ملاحظة:** المدير **لا يستقبل** البلاغ ليعيّن فنيًا — الاستقبال هنا = **متابعة وإشراف**.
-
----
-
-### 4.3 هل يعيّن المدير فنيًا؟ (توضيح مهم)
-
-**في الواجهة الحالية: لا.** لا يوجد في صفحة المدير قائمة «اختر فنيًا وعيّن».
-
-التعيين يتم **تلقائيًا** عند إنشاء البلاغ:
-
-1. الموظف يختار القسم.
-2. النظام يربط البلاغ بـ `defaultTechnicianId` لذلك القسم.
-3. يُسجَّل في التدقيق: `DEPARTMENT_ROUTE`, `ASSIGNMENT`, `STATUS_CHANGE` (من `NEW` المنطقي إلى `IN_PROGRESS`).
-
-يوجد في API مسار `PATCH /api/incidents/:id/assign` للمدير (لحالات استثنائية أو تكامل مستقبلي)، لكن **سير العمل المعتمد للمستخدم** هو التوجيه بالقسم وليس الإسناد اليدوي.
-
----
-
-### 4.4 كيف يظهر البلاغ عند الفني؟
-
-- **فقط** الفني المعيّن لقسم ذلك البلاغ يراه في `/tech/incidents`.
-- فنيو الأقسام الأخرى **لا يرون** البلاغ (فلتر `technicianId = userId`).
-- لا يوجد «صندوق مشترك» لجميع الفنيين لاستلام بلاغات غير معيّنة.
-- إشعار `ASSIGNED` + تحديث فوري للقائمة.
-
----
-
-### 4.5 كيف يغيّر الفني حالة البلاغ؟
-
-| الخطوة | التفاصيل |
-|--------|----------|
-| 1 | يفتح `/tech/incidents/:id` |
-| 2 | في قسم «تحديث الحالة» يختار الحالة التالية (حسب الانتقالات المسموحة) |
-| 3 | عند `RESOLVED` أو `CLOSED` يكتب **شرح الإجراء والحل** |
-| 4 | `PATCH /api/incidents/:id/status` — دور `TECHNICIAN` فقط |
-| 5 | عند `CLOSED`: `resolutionSummary` إلزامي (10 أحرف على الأقل) |
-| 6 | يُسجَّل `STATUS_CHANGE` في التدقيق؛ إشعار للموظف والمدير؛ بث `incident:updated` |
-
-**مسار نموذجي للفني:**
-
-`IN_PROGRESS` → `NEEDS_INFO` (إن احتاج معلومات) → `IN_PROGRESS` → `RESOLVED` → `CLOSED` (مع شرح نهائي).
-
----
-
-### 4.6 كيف تظهر الحالة عند المدير والموظف؟
-
-| الطرف | ماذا يرى؟ | هل يعدّل الحالة؟ |
-|-------|-----------|------------------|
-| **الموظف** | الحالة في القائمة وصفحة التفاصيل + خط زمني (تعليقات + تدقيق) | لا |
-| **المدير** | نفس المعلومات + سجل تدقيق مركزي | لا (عرض فقط) |
-| **الفني** | يعدّل الحالة ويكتب شرح الحل | نعم |
-
-التحديث **فوري** عبر:
-
-- `broadcastIncidentUpdate` → غرف المستخدمين وغرفة البلاغ.
-- إشعارات `STATUS_CHANGED`.
-- إبطال cache في React Query (`incidents`, `incident`, `dashboard`).
-
-بعد `CLOSED` يختفي البلاغ من قوائم الفني والمدير النشطة (يبقى في التدقيق ويمكن للموظف رؤية سجله حسب صلاحياته).
-
----
-
-## 5. حالات البلاغ ودورة الحياة
-
-### 5.1 جدول الحالات
-
-| الحالة | المعنى بالعربية |
-|--------|-----------------|
-| `NEW` | جديد (نادر بعد التوجيه التلقائي؛ الإنشاء يبدأ غالبًا `IN_PROGRESS`) |
-| `IN_PROGRESS` | قيد المعالجة |
-| `NEEDS_INFO` | بحاجة لمعلومات من الموظف |
-| `RESOLVED` | تم الحل |
-| `CLOSED` | مغلق نهائيًا |
-
-### 5.2 الانتقالات المسموحة (للفني)
-
-المصدر: `backend/src/domain/incident-status-machine.ts`
-
-| من | إلى (مسموح) |
-|----|-------------|
-| `NEW` | `IN_PROGRESS`, `NEEDS_INFO` |
-| `IN_PROGRESS` | `NEEDS_INFO`, `RESOLVED`, `NEW` |
-| `NEEDS_INFO` | `IN_PROGRESS`, `RESOLVED` |
-| `RESOLVED` | `CLOSED`, `IN_PROGRESS` |
-| `CLOSED` | — (لا انتقال) |
-
-```mermaid
-stateDiagram-v2
-  [*] --> IN_PROGRESS: إنشاء بلاغ موجّه
-  IN_PROGRESS --> NEEDS_INFO: طلب معلومات
-  NEEDS_INFO --> IN_PROGRESS: استئناف
-  IN_PROGRESS --> RESOLVED: تم الحل
-  RESOLVED --> CLOSED: إغلاق + شرح
-  RESOLVED --> IN_PROGRESS: إعادة فتح
-  CLOSED --> [*]
-```
-
-### 5.3 الرؤية في القوائم
-
-- **المدير:** يرى `NEW`, `IN_PROGRESS`, `NEEDS_INFO`, `RESOLVED` — يختفي عند `CLOSED`.
-- **الفني:** نفس الحالات لكن **فقط** لبلاغاته المعيّنة.
-- **الموظف:** يرى كل بلاغاته بجميع الحالات (بما فيها المغلقة في قائمته).
-
----
-
-## 6. قاعدة المعرفة (Knowledge Base)
-
-### 6.1 الهدف
-
-تقليل البلاغات المتكررة عبر مقالات **حلول جاهزة** يبحث عنها الموظف أو الزائر قبل فتح بلاغ جديد.
-
-### 6.2 ماذا تحتوي المقالة؟
-
-كل مقال في قاعدة البيانات (`knowledge_base`) يتضمن:
-
-| الحقل | الوصف |
-|-------|--------|
-| **title** | عنوان المقال |
-| **categoryId** | فئة مرتبطة بجدول `categories` |
-| **content** | نص منسّق يشمل: **وصف المشكلة** + **3 خطوات حل** |
-
-**صيغة المحتوى في البذر العربي** (`backend/prisma/kb-articles-data.ts`):
-
-```
-المشكلة: ...
-خطوات الحل:
-1. ...
-2. ...
-3. ...
-```
-
-### 6.3 كيف تُضاف المقالات؟
-
-| الطريقة | من؟ | النتيجة |
-|---------|-----|---------|
-| **مسودة فني** | `/tech/kb/draft` → `POST /api/knowledge-base` | `isPublished = false` |
-| **اعتماد مدير** | `/admin/kb/approval` → `PATCH .../publish` | تصبح منشورة للجميع |
-| **بذر جاهز** | `npm run seed:kb -w backend` | 10 مقالات عربية IT منشورة |
-
-- **الفني** يكتب المسودة فقط.
-- **المدير** ينشر، يعدّل، أو يحذف المسودات.
-
-### 6.4 كيف يتم البحث؟
-
-| الواجهة | المسار | API |
-|---------|--------|-----|
-| زائر / عام | `/kb` | `GET /api/knowledge-base/search?q=...` |
-| موظف مسجّل | `/employee/knowledge` | نفس البحث |
-
-- النتائج: مقالات **`isPublished: true`** فقط.
-- البحث في **العنوان والمحتوى** (حتى 50 نتيجة).
-- قائمة الفئات: `GET /api/knowledge-base/categories`.
-
----
-
-## 7. وحدات النظام الأخرى
-
-### 7.1 الذكاء الاصطناعي (AI)
-
-- متغير البيئة `AI_PROVIDER`: `stub` | `enhanced` (قواعد محلية) | `gemini` (Google AI Studio).
-- عند **إنشاء بلاغ**: تحليل العنوان والوصف → `predictedCategoryId`, `confidenceScore`, `suggestedPriority`.
-- يُحفظ في `ai_analysis` ويظهر في خط زمني التفاصيل.
-- عند تجاوز حصة Gemini (429) يعود النظام تلقائيًا للقواعد المحلية.
-
-### 7.2 اتفاقية مستوى الخدمة (SLA)
-
-- **سياسة عامة** في `sla_policy` (ساعات الحل حسب الأولوية، مستويات تصعيد، فترة تبريد).
-- لكل بلاغ: سجل `sla_management` مع `dueDate`.
-- **تحذير** قبل الموعد (`SLA_WARNING`) → إشعار للموظف والفني والمدير.
-- **تصعيد** عند التأخير (`ESCALATION`) → تسجيل في التدقيق + إشعارات.
-- التشغيل: `SLA_CRON_IN_API=true` داخل API، أو عامل منفصل `npm run worker:sla -w backend`.
-
-### 7.3 الإشعارات والوقت الفعلي
-
-- جدول `notifications` + جرس في الشريط العلوي (`NotificationBell`).
-- Socket.IO: المصادقة بـ JWT؛ أحداث مثل `notification:new`, `incident:updated`, `incident:created`.
-- أنواع الإشعارات: `INCIDENT_CREATED`, `ASSIGNED`, `STATUS_CHANGED`, `NEW_COMMENT`, `SLA_WARNING`, `ESCALATION`.
-
-### 7.4 التعليقات والمرفقات
-
-- **تعليقات:** `POST /api/incidents/:id/comments` — تظهر في الخط الزمني.
-- **مرفقات:** رفع ملفات (حد 25 MB)؛ تخزين محلي في `uploads/`؛ عرض عبر `/uploads/...`.
-
-### 7.5 لوحة تحليلات المدير
-
-- `GET /api/dashboard/summary` — إجماليات، اتجاهات، أداء فنيين.
-- رسوم **Recharts** في الواجهة.
-
-### 7.6 إدارة المستخدمين
-
-- قائمة كل المستخدمين، تغيير الدور، حذف حساب.
-- إنشاء فني جديد `/admin/technicians/new` (لتوسيع الفريق أو ربط أقسام لاحقًا).
-
-### 7.7 سجل التدقيق (Audit)
-
-- كل إجراء مهم: `INCIDENT_CREATED`, `DEPARTMENT_ROUTE`, `ASSIGNMENT`, `STATUS_CHANGE`, `ESCALATION`, `ATTACHMENT_ADDED`, …
-- المدير يراجعها في `/admin/audit` → `GET /api/audit-logs`.
-- في تفاصيل البلاغ: خط زمني يدمج التعليقات + سجلات التدقيق.
-
----
-
-## 8. خريطة الواجهات والمسارات
-
-### 8.1 منطقة عامة (`PublicLayout`)
-
-| المسار | الصفحة |
+| العنصر | الوصف |
 |--------|--------|
-| `/` | الرئيسية |
-| `/login` | تسجيل الدخول |
-| `/register` | تسجيل موظف |
-| `/kb` | قاعدة المعرفة (زائر) |
+| `PageHeader` | عنوان + أزرار (إبلاغ، كل البلاغات، KB) |
+| `DashboardKpiGrid` | شبكة KPI من `useDashboardSummary` |
+| بطاقات إحصائية | إجمالي / مفتوحة / مغلقة (من `useDashboardSummary`) |
+| Timeline | آخر 6 بلاغات (`GET /api/incidents/recent`) |
+| `DashboardCharts` | مخططات حسب نطاق المواطن |
 
-### 8.2 موظف (`EmployeeLayout` + `DashboardLayout`)
+**API:** `GET /api/dashboard/summary`, `GET /api/incidents/recent?limit=6`.
 
-| المسار | الصفحة |
-|--------|--------|
-| `/employee` | لوحة الموظف |
-| `/employee/report` | الإبلاغ عن مشكلة |
-| `/employee/incidents` | حوادثي |
-| `/employee/incidents/:id` | تفاصيل بلاغ |
-| `/employee/knowledge` | بحث KB |
+---
 
-### 8.3 فني (`TechnicianLayout`)
+### 4.2 إبلاغ عن حادث `/employee/report`
 
-| المسار | الصفحة |
-|--------|--------|
-| `/tech` | لوحة الفني |
-| `/tech/incidents` | بلاغاتي |
-| `/tech/incidents/:id` | تفاصيل + تحديث حالة |
+**الملف:** `ReportIncidentPage.tsx`
+
+**الحقول الإلزامية:**
+
+- عنوان البلاغ
+- الموقع (نص — مع تلميح بإمكانية إضافة خريطة لاحقًا)
+- وصف تفصيلي
+
+**اختياري:**
+
+- مرفق صورة واحدة (تحقق `isImageFile` — jpeg/png/webp/gif)
+
+**آلية العمل:**
+
+1. `useCreateIncident` → `POST /api/incidents`
+2. Backend يشغّل **AI** لتصنيف الفئة والأولوية (`AiAnalysis`)
+3. الحالة الابتدائية: `NEW`
+4. يُنشأ سجل **SLA** حسب الأولوية
+5. إن وُجدت صورة: `uploadIncidentAttachment` بعد إنشاء البلاغ
+6. التوجيه إلى `/employee/incidents/:id`
+
+**ملاحظة:** المواطن **لا يختار** الجهة المعنية — يختارها الموظف عند الاعتماد.
+
+---
+
+### 4.3 قائمة بلاغاتي `/employee/incidents`
+
+**الملف:** `IncidentsListPage.tsx` (`basePath="/employee"`)
+
+- جدول premium `DataTable` مع بحث، فلترة (حالة/أولوية/فئة)، ترتيب، ترقيم صفحات
+- الفلاتر تُحفظ في رابط الصفحة (`?page=&status=…`)
+- `useIncidentsPaged` → `GET /api/incidents?page=1&pageSize=20`
+- البلاغات المغلقة: فلتر `status=CLOSED` (بدلاً من صفحة سجل منفصلة)
+
+---
+
+### 4.4 تفاصيل البلاغ `/employee/incidents/:id`
+
+**الملف:** `IncidentDetailPage.tsx` (`listPath="/employee/incidents"`)
+
+**ما يراه المواطن:**
+
+- العنوان، الحالة (`StatusBadge`)، الأولوية، الموقع
+- قسم التوجيه: الجهة المعنية، الفني المعيّن، ملخص الحل
+- الوصف + `MapBlock` (عرض موقع نصي)
+- `IncidentAttachments` — عرض ورفع (إن كان المنشئ)
+- `IncidentSlaPanel` — موعد الاستحقاق والتصعيد
+- `TimelineView` — تدقيق + تعليقات + إدخال AI
+- إضافة تعليق (`usePostComment`)
+- **لا يغيّر الحالة** — ذلك للجهة/الإدارة
+
+**تحديث لحظي:** `useIncidentRealtime` (Socket.IO).
+
+---
+
+### 4.6 قاعدة المعرفة الداخلية `/employee/knowledge`
+
+نفس `KnowledgeSearchPage` **بدون** `showVisitorChrome` — واجهة لوحة تحكم مبسطة (Input + Button).
+
+---
+
+## 5. واجهة الجهة المعنية (TECHNICIAN)
+
+**التخطيط:** `TechnicianLayout`
+
+| المسار | التسمية |
+|--------|---------|
+| `/tech` | لوحة التحكم |
+| `/tech/incidents` | البلاغات المحوّلة إليّ |
 | `/tech/kb/draft` | مسودة مقال KB |
 
-### 8.4 مدير (`AdminLayout`)
+---
 
-| المسار | الصفحة |
+### 5.1 لوحة التحكم `/tech`
+
+**الملف:** `TechnicianHomePage.tsx`
+
+- KPIs + إحصائيات (إجمالي، متأخرة، حرجة)
+- `DashboardCharts` لنطاق الفني
+- **طابور تشغيلي:** فلتر حالة، ترتيب، قسم — أعلى 8 بلاغات
+- `useIncidentsRecent(50)` مع فلتر `technicianIncidentWhere` في Backend
+
+**منطق الوصول:** الجهة ترى فقط البلاغات حيث `technicianId = userId` وحالة غير نهائية (`incident-access.ts`).
+
+---
+
+### 5.2 قائمة البلاغات `/tech/incidents`
+
+مثل القائمة العامة + عمود **التعيين** (اسم الفني).
+
+---
+
+### 5.3 تفاصيل البلاغ `/tech/incidents/:id`
+
+**صلاحيات الجهة:**
+
+- تغيير الحالة عبر `useUpdateIncidentStatus` → `PATCH /api/incidents/:id/status`
+- الخيارات من `allowedTransitions` في `incident-status-machine.ts`
+- عند الإغلاق (`CLOSED`, `RESOLVED`, `COMPLETED`): **ملخص الحل** إلزامي (10+ أحرف) — `resolutionSummary`
+- تعليقات ومرفقات (حسب قواعد الرفع)
+
+**واجهة:** قائمة منسدلة للحالة + حقل ملخص الحل عند الحاجة.
+
+---
+
+### 5.4 مسودة مقال KB `/tech/kb/draft`
+
+**الملف:** `TechnicianKbDraftPage.tsx`
+
+| الحقل | الوصف |
 |--------|--------|
-| `/admin` | تحليلات |
+| العنوان | نص |
+| الفئة | من `useKbCategories` |
+| المحتوى | textarea |
+| رابط مرفقات | URL اختياري |
+
+**الإرسال:** `useCreateKbDraft` → `POST /api/knowledge-base/articles` (`isPublished: false`)  
+**الاعتماد:** يقوم ADMIN من `/admin/kb/approval`.
+
+---
+
+## 6. واجهة الموظف / الإدارة (ADMIN)
+
+**التخطيط:** `AdminLayout`
+
+| المسار | التسمية |
+|--------|---------|
+| `/admin` | التحليلات |
 | `/admin/incidents` | كل البلاغات |
-| `/admin/incidents/:id` | تفاصيل (عرض) |
 | `/admin/audit` | سجل التدقيق |
 | `/admin/users` | المستخدمون |
-| `/admin/technicians/new` | إنشاء فني |
 | `/admin/sla` | إعدادات SLA |
 | `/admin/kb/approval` | اعتماد KB |
+| `/admin/technicians/new` | إنشاء فني/جهة |
 
-### 8.5 واجهة API الرئيسية
-
-| البادئة | الوظيفة |
-|---------|---------|
-| `/api/auth` | تسجيل، دخول |
-| `/api/users` | مستخدمون، فنيون |
-| `/api/incidents` | بلاغات، تعليقات، مرفقات، حالة |
-| `/api/departments` | أقسام الخدمة |
-| `/api/knowledge-base` | بحث، مسودات، نشر |
-| `/api/dashboard` | تحليلات |
-| `/api/audit-logs` | تدقيق (مدير) |
-| `/api/system` | إشعارات، SLA policy |
+> `/admin/technicians` يُعاد توجيهه إلى `/admin/users`.
 
 ---
 
-## 9. قاعدة البيانات
+### 6.1 لوحة التحليلات `/admin`
 
-**المحرك:** PostgreSQL  
-**ORM:** Prisma (`backend/prisma/schema.prisma`)
+**الملف:** `AdminHomePage.tsx`
+
+| القسم | المحتوى |
+|--------|---------|
+| KPIs | إجمالي، خروقات SLA، متوسط زمن الحل |
+| مخططات | توزيع الحالات، حسب القسم، أداء الفنيين (Bar) |
+| SLA | نسبة الالتزام، اتجاه، حسب قسم، حسب أولوية |
+| إشعارات | `useNotifications` + `useMarkNotificationRead` |
+| ملاحظة | **لا** يعرض heatmap ولا خط اتجاه 14 يومًا (حسب التعديلات الحالية) |
+
+**API:** `GET /api/system/dashboard`
+
+---
+
+### 6.2 كل البلاغات `/admin/incidents`
+
+قائمة شاملة لكل البلاغات غير المغلقة (`adminIncidentWhere`).
+
+---
+
+### 6.3 تفاصيل البلاغ — أدوات الموظف `/admin/incidents/:id`
+
+**الملف:** `IncidentDetailPage.tsx` مع `adminIncidentTools`
+
+**عند الحالة `NEW`:**
+
+- قسم **اعتماد وتوجيه:**
+  - اختيار `serviceDepartmentId` من `useServiceDepartments`
+  - زر اعتماد → `useApproveIncident` → `POST /api/incidents/:id/approve`
+  - يُعيَّن الفني الافتراضي للقسم (`defaultTechnicianId`)
+  - الحالة تنتقل إلى `IN_PROGRESS` (أو مسار التوجيه)
+
+**باقي الحالات:** عرض الحالة للقراءة فقط (بدون PATCH حالة من واجهة الأدمن في التصميم الحالي).
+
+**تعيين يدوي:** `PATCH /api/incidents/:id/assign` موجود في API لكن **غير مستخدم** في الواجهة حاليًا.
+
+---
+
+### 6.4 إدارة المستخدمين `/admin/users`
+
+**الملف:** `AdminUsersPage.tsx`
+
+- جدول/بطاقات كل المستخدمين
+- تعديل الدور (`useUpdateUserRole`)
+- حذف مستخدم (`useDeleteUser`)
+- رابط لإنشاء فني جديد
+
+---
+
+### 6.5 إنشاء فني `/admin/technicians/new`
+
+**الملف:** `AdminTechnicianCreatePage.tsx`
+
+- `useCreateTechnician` → `POST /api/users/technicians`
+- يُنشئ حساب `TECHNICIAN`
+
+---
+
+### 6.6 سجل التدقيق `/admin/audit`
+
+**الملف:** `AdminAuditLogsPage.tsx`
+
+- `useAuditLogs({ limit: 100 })`
+- أعمدة: وقت، بلاغ، قسم، إجراء، فاعل، قيمة قديمة → جديدة
+- رابط للبلاغ من كل صف
+
+---
+
+### 6.7 إعدادات SLA `/admin/sla`
+
+**الملف:** `AdminSlaSettingsPage.tsx`
+
+- ساعات الحل: HIGH / MEDIUM / LOW
+- أقصى مستويات تصعيد
+- فترة تهدئة التصعيد (cooldown)
+- `useSlaPolicy` / `useUpdateSlaPolicy` → `/api/system/sla-policy`
+
+---
+
+### 6.8 اعتماد مقالات KB `/admin/kb/approval`
+
+**الملف:** `AdminKbApprovalPage.tsx`
+
+- قائمة المسودات (`useAdminKbDrafts`)
+- نشر (`usePublishKbArticle`)
+- تعديل (`useUpdateKbDraft`) — modal
+- حذف (`useDeleteKbDraft`)
+
+---
+
+## 7. الصفحات والمكوّنات المشتركة
+
+### 7.1 IncidentDetailPage — ملخص تقني
+
+| المكوّن الفرعي | الملف | الوظيفة |
+|----------------|------|---------|
+| Timeline | `TimelineView.tsx` | دمج Audit + Comments + AI |
+| SLA | `IncidentSlaPanel.tsx` | dueDate، تصعيد، تحذير |
+| مرفقات | `IncidentAttachments.tsx` | قائمة + رفع Multer |
+| خريطة | `MapBlock.tsx` | عرض نص الموقع (قابل للتوسع GIS) |
+| شارة حالة | `StatusBadge.tsx` | ألوان حسب `IncidentStatus` |
+| أولوية | `PriorityIcon.tsx` | LOW/MEDIUM/HIGH |
+
+### 7.2 التحليلات
+
+| المكوّن | الملف |
+|---------|------|
+| KPI Grid | `DashboardKpiGrid.tsx` |
+| مخططات Recharts | `DashboardCharts.tsx` |
+| ألوان الحالات | `statusColors.ts` |
+
+### 7.3 نظام التصميم (Design System)
+
+| الطبقة | المسار |
+|--------|--------|
+| رموز CSS | `frontend/src/theme/tokens.css` |
+| فئات Tailwind مركّبة | `frontend/src/theme/classes.ts` |
+| مكوّنات UI | `frontend/src/components/ui/` — Button, Input, Card, Modal, Table, Tabs, Toast, Skeleton, StatCard, EmptyState, LoadingOverlay |
+| توثيق | `frontend/docs/DESIGN_SYSTEM.md` |
+
+### 7.4 اللغة والاتجاه
+
+- **i18next** — `frontend/src/locales/ar.json`, `en.json`
+- `LocaleSync` — يضبط `lang` و `dir` على `<html>`
+- `LanguageSwitcher` — تبديل AR/EN
+- خطوط: Tajawal, Cairo, Inter (`index.html`)
+
+### 7.5 الثيم (فاتح / داكن)
+
+- `ThemeToggle` + `ThemeSync`
+- تخزين `localStorage` (`sisms_theme`)
+- متغيرات CSS في `tokens.css` — `:root` و `.dark`
+
+### 7.6 الإشعارات اللحظية
+
+| الطبقة | التفاصيل |
+|--------|-----------|
+| Backend | Socket.IO على نفس خادم HTTP |
+| Frontend | `socket.io-client`, `RealtimeLayouts`, `NotificationBell`, `NotificationToastStack` |
+| DB | جدول `Notification` + أنواع `NotificationType` |
+
+### 7.7 الحركة (Motion)
+
+- Framer Motion: `FadeIn`, `StaggerGrid`, `TextReveal`, `HeroReveal`, `PageTransition`
+
+### 7.8 الجداول والتنقل
+
+- `DataTable.tsx` — جدول متجاوب مع `RowActionsMenu`
+- `PageHeader.tsx` — عنوان صفحة + إجراءات
+- `DashboardLayout.tsx` — sidebar قابل للطي + header علوي
+
+---
+
+## 8. الأقسام والفئات
+
+### 8.1 الفئات العشر المعتمدة (Category)
+
+المصدر: `backend/src/domain/categories.ts` — `PUBLIC_EMERGENCY_CATEGORIES`
+
+| الكود | الاسم العربي |
+|-------|----------------|
+| WATER | قسم المياه |
+| ELECTRICITY | قسم الكهرباء |
+| HEALTH | قسم الصحة والإسعاف |
+| FIRE | قسم الحرائق |
+| ROADS | قسم الطرق والمواصلات |
+| TELECOM | قسم الاتصالات |
+| ENVIRONMENT | قسم البيئة والتلوث |
+| SAFETY | قسم الأمن والسلامة |
+| DISASTER | قسم الطقس والكوارث الطبيعية |
+| PUBLIC_SERVICES | قسم الخدمات العامة |
+
+- **AI** يُقيّد التصنيف بهذه الفئات فقط.
+- الفئة الاحتياطية (fallback): `PUBLIC_SERVICES`.
+- عند الإقلاع/الseed: تنظيف الفئات القديمة وإعادة الاعتماد للعشرة.
+
+### 8.2 أقسام الخدمة (ServiceDepartment)
+
+المصدر: `backend/src/domain/org-departments.ts`
+
+- كل قسم خدمة له: `code`, `nameAr`, `nameEn`, `defaultTechnicianId`
+- عند اعتماد البلاغ: يُربط `incident.serviceDepartmentId` ويُعيَّن `technicianId` للفني الافتراضي
+- `GET /api/departments` — قائمة الأقسام النشطة
+
+---
+
+## 9. آلية عمل النظام — سير العمل الكامل
+
+### 9.1 مخطط عام
 
 ```mermaid
-erDiagram
-  User ||--o{ Incident : creates
-  User ||--o{ Incident : assigned
-  User ||--o| ServiceDepartment : defaultTechnician
-  ServiceDepartment ||--o{ Incident : routes
-  Category ||--o{ Incident : classifies
-  Category ||--o{ KnowledgeBase : groups
-  Incident ||--o{ Comment : has
-  Incident ||--o{ Attachment : has
-  Incident ||--o| SlaManagement : has
-  Incident ||--o| AiAnalysis : has
-  Incident ||--o{ AuditLog : has
-  Incident ||--o{ Notification : links
-  User ||--o{ KnowledgeBase : authors
-  SlaPolicy ||--|| SlaPolicy : singleton
+flowchart TD
+  subgraph public [واجهة_عامة]
+    Home[الرئيسية]
+    Login[تسجيل_الدخول]
+    KB[قاعدة_المعرفة]
+  end
+  subgraph citizen [مواطن_EMPLOYEE]
+    Report[إنشاء_بلاغ]
+    Track[متابعة_وتعليقات]
+  end
+  subgraph approver [موظف_ADMIN]
+    Review[مراجعة_NEW]
+    Approve[اعتماد_وتوجيه_قسم]
+  end
+  subgraph agency [جهة_TECHNICIAN]
+    Work[تنفيذ_وتحديث_حالة]
+    Close[إغلاق_مع_ملخص]
+  end
+  Home --> Login
+  Login --> Report
+  Report -->|status_NEW| Review
+  Review --> Approve
+  Approve -->|IN_PROGRESS_وما_بعدها| Work
+  Work --> Close
+  Close --> Track
+  Approve --> Notify[إشعارات_وتدقيق_SLA]
 ```
 
-### جداول رئيسية
+### 9.2 مراحل البلاغ (تفصيل)
 
-| الجدول | الغرض |
-|--------|--------|
-| `users` | حسابات (EMPLOYEE, TECHNICIAN, ADMIN) |
-| `service_departments` | أقسام المؤسسة + فني افتراضي |
-| `incidents` | البلاغات (قسم، فني، حالة، شرح حل) |
-| `categories` | فئات AI وKB |
-| `comments` | تعليقات على البلاغ |
-| `attachments` | مرفقات |
-| `knowledge_base` | مقالات KB |
-| `sla_management` | موعد استحقاق لكل بلاغ |
-| `sla_policy` | سياسة SLA عامة (صف واحد id=1) |
-| `ai_analysis` | نتيجة تصنيف AI |
-| `audit_logs` | سجل التدقيق |
-| `notifications` | إشعارات المستخدمين |
+| # | المرحلة | من ينفّذ | ماذا يحدث |
+|---|---------|----------|-----------|
+| 1 | إنشاء | مواطن | POST incident، AI، SLA، إشعار |
+| 2 | انتظار | — | `NEW` أو `PENDING_ROUTING` |
+| 3 | اعتماد | ADMIN | اختيار قسم، تعيين فني، Audit |
+| 4 | تنفيذ | TECHNICIAN | انتقالات حالة تشغيلية |
+| 5 | إغلاق | TECHNICIAN | `CLOSED` / `COMPLETED` / `CLOSED_WITHOUT_SOLUTION` + `resolutionSummary` |
+| 6 | أرشفة | الجميع | فلتر `status=CLOSED` في `/incidents` |
+
+### 9.3 حالات البلاغ (IncidentStatus) — 17 قيمة
+
+| الحالة | المعنى المختصر | نهائية؟ |
+|--------|----------------|---------|
+| `NEW` | بلاغ جديد بانتظار اعتماد الموظف | لا |
+| `PENDING_ROUTING` | بانتظار التوجيه | لا |
+| `IN_PROGRESS` | قيد المعالجة بعد التوجيه | لا |
+| `IN_EXECUTION` | تنفيذ ميداني جارٍ | لا |
+| `WAITING_PARTS` | انتظار قطع غيار | لا |
+| `WAITING_OTHER_ENTITY` | انتظار جهة أخرى | لا |
+| `TRANSFERRED_TO_OTHER_DEPT` | محوّل لقسم آخر | لا |
+| `PARTIALLY_PROCESSED` | معالجة جزئية | لا |
+| `DELAYED` | متأخر | لا |
+| `NEEDS_INFO` | يحتاج معلومات (legacy) | لا |
+| `RESOLVED` | تم الحل (legacy) | لا |
+| `COMPLETED` | مكتمل | لا |
+| `UNPROCESSABLE` | غير قابل للمعالجة | لا |
+| `CANCELLED_BY_CITIZEN` | ألغاه المواطن | **نعم** |
+| `CLOSED` | مغلق | **نعم** |
+| `CLOSED_WITHOUT_SOLUTION` | مغلق بدون حل | **نعم** |
+
+**آلة الانتقال:** `backend/src/domain/incident-status-machine.ts` — الدالة `canTransition(from, to)`.
+
+**من يغيّر الحالة:** TECHNICIAN عبر API (مع التحقق من الانتقال المسموح). ADMIN يعتمد من `NEW` عبر endpoint منفصل.
+
+### 9.4 الذكاء الاصطناعي (AI)
+
+| المزود (`AI_PROVIDER`) | السلوك |
+|------------------------|--------|
+| `stub` | تصنيف ثابت للتطوير |
+| `enhanced` | قواعد + كلمات مفتاحية عربية/إنجليزية (`EnhancedRuleBasedAiProvider`) |
+| `gemini` | Google Gemini — مع fallback إلى enhanced عند الخطأ |
+
+**المخرجات عند الإنشاء:** `predictedCategoryId`, `confidenceScore`, اقتراح مقال KB إن وُجد.
+
+**متغيرات:** `GOOGLE_AI_API_KEY`, `GEMINI_MODEL` في `backend/.env`.
+
+### 9.5 SLA والتصعيد
+
+1. عند إنشاء البلاغ: سجل `SlaManagement` + `dueDate` حسب الأولوية وسياسة `SlaPolicy`.
+2. عامل cron: كل دقيقة (`SLA_CRON_IN_API=true` في API) أو `npm run worker:sla`.
+3. تحذير قبل الموعد (`SLA_WARNING` notification).
+4. تصعيد عند التأخر (`ESCALATION`) حتى `maxEscalationLevels`.
+
+### 9.6 التدقيق (Audit)
+
+كل إجراء مهم (تغيير حالة، اعتماد، تعليق، إلخ) يُسجَّل في `AuditLog` مع `actorId`, `action`, `oldValue`, `newValue`.
 
 ---
 
-## 10. التقنيات المستخدمة
+## 10. الواجهة الخلفية (Backend)
 
-### 10.1 الواجهة الأمامية (Frontend)
+### 10.1 نقطة الدخول
+
+- `backend/src/index.ts` — HTTP server + Socket.IO + cron SLA
+- `backend/src/app.ts` — تجميع middleware والمسارات
+
+### 10.2 طبقات المعمارية
+
+```
+Routes → Services → Repositories → Prisma → PostgreSQL
+         ↘ Domain (rules, status machine, categories)
+```
+
+| مجلد | الغرض |
+|------|--------|
+| `routes/` | HTTP handlers + Zod validation |
+| `services/` | منطق الأعمال |
+| `repositories/` | استعلامات DB |
+| `domain/` | قواعد نقية (status, access, categories) |
+| `middleware/` | auth, error, rate limit |
+| `socket/` | أحداث real-time |
+| `worker/` | `sla-worker.ts` |
+| `bootstrap/` | DI container, demo data |
+
+### 10.3 قائمة API كاملة
+
+#### Auth — `/api/auth`
+
+| Method | Path | الوصف |
+|--------|------|--------|
+| POST | `/register` | تسجيل مواطن |
+| POST | `/login` | دخول + JWT |
+
+#### Users — `/api/users`
+
+| Method | Path | الدور |
+|--------|------|-------|
+| GET | `/me` | الكل |
+| GET | `/technicians` | ADMIN |
+| GET | `/` | ADMIN |
+| POST | `/technicians` | ADMIN |
+| PATCH | `/:id/role` | ADMIN |
+| DELETE | `/:id` | ADMIN |
+
+#### Incidents — `/api/incidents`
+
+| Method | Path | الدور |
+|--------|------|-------|
+| POST | `/` | EMPLOYEE — إنشاء |
+| GET | `/` | حسب الدور — قائمة |
+| GET | `/recent` | آخر N بلاغات للوحة التحكم |
+| GET | `/:id` | حسب صلاحية الوصول |
+| POST | `/:id/approve` | ADMIN — اعتماد وتوجيه |
+| PATCH | `/:id/assign` | ADMIN — تعيين فني |
+| PATCH | `/:id/status` | TECHNICIAN — تغيير حالة |
+| GET/POST | `/:id/comments` | تعليقات |
+| GET/POST | `/:id/attachments` | مرفقات (Multer, 25MB) |
+
+#### Dashboard — `/api/dashboard`
+
+| Method | Path |
+|--------|------|
+| GET | `/summary` | EMPLOYEE, TECHNICIAN |
+
+#### System — `/api/system`
+
+| Method | Path | الدور |
+|--------|------|-------|
+| GET | `/dashboard` | ADMIN |
+| GET/PATCH | `/sla-policy` | ADMIN |
+| GET | `/notifications` | الكل |
+| PATCH | `/notifications/:id/read` | الكل |
+
+#### Departments — `/api/departments`
+
+| Method | Path |
+|--------|------|
+| GET | `/` | قائمة أقسام الخدمة |
+
+#### Knowledge Base — `/api/knowledge-base`
+
+| Method | Path |
+|--------|------|
+| GET | `/categories` |
+| GET | `/drafts` | ADMIN |
+| GET | `/search?q=` | عام/مصادق |
+| POST | `/articles` | TECHNICIAN |
+| PATCH | `/articles/:id` | ADMIN |
+| DELETE | `/articles/:id` | ADMIN |
+| PATCH | `/articles/:id/publish` | ADMIN |
+
+#### Audit — `/api/audit-logs`
+
+| Method | Path |
+|--------|------|
+| GET | `/` | ADMIN — paginated |
+
+#### أخرى
+
+| Path | الوصف |
+|------|--------|
+| `GET /health` | فحص صحة API |
+| `/uploads/*` | ملفات مرفوعة static |
+
+---
+
+## 11. قاعدة البيانات (Prisma / PostgreSQL)
+
+### 11.1 الجداول (Models)
+
+| Model | الجدول | الغرض |
+|-------|--------|--------|
+| `User` | `users` | حسابات المستخدمين |
+| `ServiceDepartment` | `service_departments` | أقسام الخدمة + فني افتراضي |
+| `Category` | `categories` | فئات البلاغات / KB |
+| `Incident` | `incidents` | البلاغ المركزي |
+| `Comment` | `comments` | تعليقات على بلاغ |
+| `Attachment` | `attachments` | مرفقات ملفات |
+| `KnowledgeBase` | `knowledge_base` | مقالات KB |
+| `SlaManagement` | `sla_management` | SLA لكل بلاغ |
+| `SlaPolicy` | `sla_policy` | سياسة SLA عامة (singleton id=1) |
+| `AiAnalysis` | `ai_analysis` | نتيجة AI لكل بلاغ |
+| `AuditLog` | `audit_logs` | سجل تدقيق |
+| `Notification` | `notifications` | إشعارات المستخدم |
+
+### 11.2 علاقات رئيسية
+
+- `Incident` → `User` (creator, technician)
+- `Incident` → `ServiceDepartment`, `Category`
+- `Incident` 1:1 `SlaManagement`, 1:1 `AiAnalysis`
+- `Incident` 1:N `Comment`, `Attachment`, `AuditLog`
+- `KnowledgeBase` → `Category`, `User` (author)
+
+### 11.3 Migrations و Seed
+
+- `backend/prisma/migrations/` — ترحيلات SQL
+- `backend/prisma/seed.ts` — بيانات تجريبية
+- سكربتات: `seed:demo-users`, `seed:kb`, `seed:org`
+
+---
+
+## 12. التقنيات المستخدمة
+
+### 12.1 Frontend
+
+| التقنية | الإصدار/الاستخدام |
+|---------|-------------------|
+| React | 19 |
+| TypeScript | 5.8 |
+| Vite | 6 — bundler + dev server |
+| Tailwind CSS | 4 — `@tailwindcss/vite` |
+| React Router | 7 |
+| Redux Toolkit | auth state |
+| TanStack React Query | server state / caching |
+| React Hook Form | نماذج |
+| Framer Motion | حركات |
+| Recharts | 3 — مخططات |
+| Axios | HTTP |
+| Socket.IO Client | 4 — real-time |
+| i18next + react-i18next | AR/EN |
+| Lucide React | أيقونات |
+| Vitest | اختبارات وحدة |
+
+### 12.2 Backend
 
 | التقنية | الاستخدام |
 |---------|-----------|
-| **React 19** | واجهة المستخدم |
-| **TypeScript** | أمان الأنواع |
-| **Vite 6** | بناء وتطوير سريع |
-| **React Router 7** | مسارات الصفحات |
-| **Redux Toolkit** | حالة المصادقة (JWT، مستخدم) |
-| **TanStack Query** | جلب/cache بيانات API |
-| **React Hook Form** | نماذج (بلاغ، تعليق، KB) |
-| **Tailwind CSS 4** | تنسيق |
-| **Framer Motion** | حركات واجهة |
-| **Lucide React** | أيقونات |
-| **Recharts** | رسوم لوحة المدير |
-| **i18next** | عربي / إنجليزي + RTL |
-| **Axios** | طلبات HTTP |
-| **Socket.IO Client** | إشعارات وتحديث فوري |
+| Node.js | 20+ runtime |
+| Express | 5 — HTTP API |
+| TypeScript | 5.8 |
+| Prisma | 6.8 — ORM |
+| PostgreSQL | قاعدة البيانات |
+| JWT + bcryptjs | مصادقة |
+| Zod | تحقق مدخلات |
+| Multer | رفع ملفات |
+| Socket.IO | 4 — WebSocket |
+| node-cron | جدولة SLA |
+| Vitest | اختبارات |
 
-**المجلد:** `frontend/src/` — صفحات، مكوّنات، hooks، API، theme.
-
-### 10.2 الواجهة الخلفية (Backend)
-
-| التقنية | الاستخدام |
-|---------|-----------|
-| **Node.js** | بيئة التشغيل |
-| **Express 5** | HTTP API |
-| **TypeScript** | لغة التطوير |
-| **Prisma 6** | ORM + migrations |
-| **JWT** | مصادقة |
-| **bcrypt** | تشفير كلمات المرور |
-| **Zod** | التحقق من المدخلات |
-| **Multer** | رفع ملفات |
-| **Socket.IO** | WebSocket |
-| **node-cron** | مهام SLA دورية |
-| **Vitest + Supertest** | اختبارات |
-
-**البنية:** `routes` → `services` → `repositories` → Prisma — مع `domain` لقواعد الحالة والوصول.
-
-### 10.3 قاعدة البيانات
-
-| التقنية | الاستخدام |
-|---------|-----------|
-| **PostgreSQL** | تخزين دائم |
-| **Prisma Migrate** | نسخ مخطط DB |
-| **Docker Compose** | Postgres محلي (اختياري) |
-
-### 10.4 الأدوات والبنية التحتية
+### 12.3 DevOps محلي
 
 | الأداة | الاستخدام |
 |--------|-----------|
-| **npm workspaces** | monorepo (`backend` + `frontend`) |
-| **ESLint** | جودة الكود |
-| **Playwright** | اختبارات E2E (اختياري) |
-| **tsx** | تشغيل TypeScript مباشرة |
-| **Git** | إصدارات |
-
-**أوامر جذر المشروع:**
-
-| الأمر | الوظيفة |
-|-------|---------|
-| `npm run dev:backend` | API + Socket |
-| `npm run dev:frontend` | Vite |
-| `npm run build` | بناء الطرفين |
-| `npm run lint` | ESLint |
-| `npm run test` | Vitest |
-| `npm run seed:org -w backend` | أقسام + فنيون |
-| `npm run seed:kb -w backend` | مقالات KB |
-| `npm run seed:demo-users -w backend` | حسابات تجريبية |
+| Docker Compose | PostgreSQL محلي |
+| npm workspaces | monorepo |
+| Vite proxy | `/api`, `/uploads`, `/socket.io` → :4000 |
+| Playwright | E2E في `e2e/` |
+| ESLint | جودة كود |
 
 ---
 
-## 11. الملحق العملي
+## 13. الاختبارات وضمان الجودة
 
-### 11.1 تشغيل سريع
+### 13.1 Backend
+
+| النوع | أمثلة ملفات |
+|------|-------------|
+| Integration | `auth.integration.test.ts`, `system.integration.test.ts`, `incident-assignment.integration.test.ts` |
+| Unit / Domain | `incident-status-machine.test.ts`, `EnhancedRuleBasedAiProvider.test.ts` |
+
+### 13.2 Frontend
+
+- Vitest — اختبارات مكوّنات/أدوات حيث وُجدت
+
+### 13.3 E2E
+
+- `e2e/` — Playwright (يتطلب API + DB شغّالين)
+
+### 13.4 Lint
+
+- `npm run lint` — ESLint صفر تحذيرات (max-warnings 0) على Frontend
+
+---
+
+## 14. التشغيل المحلي والحسابات التجريبية
+
+### 14.1 خطوات سريعة
 
 ```bash
 npm install
@@ -652,42 +883,88 @@ docker compose up -d
 cp .env.example backend/.env
 npm run prisma:migrate -w backend
 npm run prisma:seed -w backend
-npm run seed:org -w backend
-npm run dev:backend    # طرفية 1
-npm run dev:frontend   # طرفية 2
+npm run dev:backend    # terminal 1
+npm run dev:frontend   # terminal 2
 ```
 
-### 11.2 حسابات تجريبية
+- الواجهة: http://localhost:5173  
+- API: http://localhost:4000 — `GET /health`
 
-| الدور | البريد | كلمة المرور |
-|-------|--------|-------------|
-| مدير | `admin@sisms.local` | `Password123!` |
-| موظف | `employee@sisms.local` | `Password123!` |
-| فني (قديم / عام) | `tech@sisms.local` | `Password123!` |
+### 14.2 كلمة المرور التجريبية
 
-**فنيو الأقسام (بعد `seed:org`):** انظر الجدول في [القسم 2](#2-المؤسسة-والأقسام-الخدمية).
+**`Password123!`** لجميع الحسابات المزروعة.
 
-### 11.3 متغيرات بيئة مهمة (`backend/.env`)
+### 14.3 حسابات رئيسية (بعد seed)
 
-| المتغير | الوصف |
+| الدور | البريد | ملاحظة |
+|-------|--------|--------|
+| مواطن | `user@sisms.local` | EMPLOYEE |
+| مواطن ثانٍ | `user2@sisms.local` | EMPLOYEE |
+| موظف اعتماد | `employee@sisms.local` | ADMIN — «الموظف» |
+| أدمن نظام | `admin@sisms.local` | ADMIN |
+| جهة (مثال مياه) | `agency-water@sisms.local` | TECHNICIAN |
+| … | `agency-{code}@sisms.local` | جهة لكل قسم خدمة |
+
+### 14.3 متغيرات بيئة مهمة
+
+| المتغير | الغرض |
 |---------|--------|
-| `DATABASE_URL` | اتصال PostgreSQL |
-| `JWT_SECRET` | سر التوقيع |
-| `PORT` | منفذ API (افتراضي 4000) |
+| `DATABASE_URL` | PostgreSQL |
+| `JWT_SECRET` | توقيع JWT |
 | `AI_PROVIDER` | stub / enhanced / gemini |
-| `GOOGLE_AI_API_KEY` | عند استخدام gemini |
-| `SLA_CRON_IN_API` | تشغيل SLA داخل API |
-
-### 11.4 وثائق تقنية إضافية
-
-| الملف | المحتوى |
-|-------|---------|
-| [README.md](../README.md) | تشغيل ومختصر |
-| [docs/3-architecture.md](3-architecture.md) | معمارية |
-| [docs/2-database-schema.md](2-database-schema.md) | مخطط DB تفصيلي |
-| [docs/4-api-and-ui-guidelines.md](4-api-and-ui-guidelines.md) | إرشادات API وواجهة |
-| [docs/DEPLOYMENT.md](DEPLOYMENT.md) | نشر |
+| `GOOGLE_AI_API_KEY` | عند gemini |
+| `SLA_CRON_IN_API` | true = cron داخل API |
+| `CORS_ORIGINS` | مناشئ مسموحة |
+| `VITE_API_URL` | فارغ في التطوير = proxy |
 
 ---
 
-*آخر تحديث للتوثيق: يعكس نموذج الأقسام المؤسسية، التوجيه التلقائي للفنيين، وصلاحيات المدير (مراقبة دون تعديل حالة البلاغ).*
+## 15. ملحق: خريطة هيكل المشروع
+
+```
+SSMIS/
+├── backend/
+│   ├── prisma/          schema, migrations, seed
+│   ├── src/
+│   │   ├── routes/      8 routers
+│   │   ├── services/
+│   │   ├── repositories/
+│   │   ├── domain/      status, access, categories, org-departments
+│   │   ├── middleware/
+│   │   ├── socket/
+│   │   ├── worker/      sla-worker
+│   │   └── bootstrap/
+│   └── uploads/         ملفات مرفوعة
+├── frontend/
+│   └── src/
+│       ├── pages/       18 صفحة
+│       ├── components/  ui, layout, incidents, analytics, auth, …
+│       ├── layouts/     Employee, Tech, Admin
+│       ├── routes/      AppRouter, ProtectedRoute
+│       ├── api/         axios, hooks
+│       ├── store/       Redux auth
+│       ├── locales/     ar.json, en.json
+│       └── theme/       tokens, classes
+├── docs/
+│   └── explain.md       ← هذا الملف
+├── e2e/
+└── package.json         workspaces root
+```
+
+---
+
+## ملحق: صفحات غير موصولة بالراوتر
+
+| الملف | الحالة |
+|------|--------|
+| `AdminTechniciansListPage.tsx` | موجود في الكود **غير** مُسجَّل في `AppRouter` — يُستخدم `/admin/users` بدلًا منه |
+
+---
+
+## ملحق: اقتراحات مستقبلية (مختصر)
+
+للتوسعات المقترحة (GIS متقدم، MFA، تطبيق ميداني، تكاملات حكومية، إلخ) راجع نقاشات التطوير أو `README.md` — **ليست منفّذة بالكامل** في النسخة الحالية.
+
+---
+
+*نهاية الوثيقة — بلاغ (Balagh)*

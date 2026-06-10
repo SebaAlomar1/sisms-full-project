@@ -11,6 +11,10 @@ const searchQuerySchema = z.object({
   q: z.string().min(1),
 });
 
+const suggestQuerySchema = z.object({
+  q: z.string().min(1).max(120),
+});
+
 const articleSchema = z.object({
   title: z.string().min(1),
   content: z.string().min(1),
@@ -43,6 +47,40 @@ export function createKnowledgeBaseRouter(kbService: KnowledgeBaseService): Rout
       try {
         const rows = await kbService.listUnpublishedDrafts(req.user!.role);
         res.json(rows);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.get(
+    "/overview",
+    optionalAuthMiddleware,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const raw = req.query.categoryId;
+        const categoryId =
+          raw !== undefined && raw !== "" ? Number(raw) : undefined;
+        if (categoryId !== undefined && Number.isNaN(categoryId)) {
+          throw new Error("Invalid categoryId");
+        }
+        const overview = await kbService.publishedOverview(categoryId);
+        res.json(overview);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.get(
+    "/suggestions",
+    optionalAuthMiddleware,
+    validateQuery(suggestQuerySchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const { q } = req.validatedQuery as z.infer<typeof suggestQuerySchema>;
+        const results = await kbService.suggestPublished(q);
+        res.json(results);
       } catch (e) {
         next(e);
       }

@@ -18,6 +18,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
     "seed:kb": "tsx scripts/seed-kb-articles.ts",
+    "cleanup:kb": "tsx scripts/cleanup-legacy-kb.ts",
     "seed:demo-users": "tsx scripts/ensure-demo-users.ts",
     "seed:org": "tsx scripts/ensure-org-departments.ts",
     "worker:sla": "tsx src/worker/sla-worker.ts"

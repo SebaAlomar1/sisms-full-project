@@ -1,41 +1,23 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Outlet } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
-import {
-  LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelLeft,
-} from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../hooks/useAppSelector";
-import { logout } from "../../store/authSlice";
+import { setSidebarOpen, toggleSidebar, toggleSidebarCollapsed } from "../../store/uiSlice";
 import {
-  toggleSidebar,
-  toggleSidebarCollapsed,
-  setSidebarOpen,
-} from "../../store/uiSlice";
-import {
-  glassHeader,
-  logoutBtn,
-  headerMetaDivider,
-  headerUserMeta,
-  iconBtn,
-  navLink,
-  navLinkActive,
-  navLinkIcon,
-  navLinkIconActive,
   aside,
+  dashboardMain,
+  dashboardOverlay,
+  dashboardSidebar,
+  dashboardSidebarHeader,
   shellDashboard,
-  sidebarNavItemCollapsed,
-  sidebarTooltip,
+  sidebarSectionLabel,
 } from "../../theme/classes";
-import { LanguageSwitcher } from "../i18n/LanguageSwitcher";
-import { ThemeToggle } from "../theme/ThemeToggle";
 import { RealtimeShell } from "../realtime/RealtimeLayouts";
-import { NotificationBell } from "../notifications/NotificationBell";
 import { PageTransition } from "../motion/PageTransition";
+import { DashboardTopBar } from "../dashboard/DashboardTopBar";
+import { SidebarItem } from "../dashboard/SidebarItem";
 
 export type DashboardNavItem = {
   to: string;
@@ -44,30 +26,43 @@ export type DashboardNavItem = {
   end?: boolean;
 };
 
+export type DashboardNavSection = {
+  title?: string;
+  items: DashboardNavItem[];
+};
+
 type DashboardLayoutProps = {
   sidebarId: string;
   brandLabel: string;
   BrandIcon: LucideIcon;
-  navItems: DashboardNavItem[];
+  navSections?: DashboardNavSection[];
+  navItems?: DashboardNavItem[];
 };
 
-const SIDEBAR_EXPANDED = 224;
-const SIDEBAR_COLLAPSED = 72;
+const SIDEBAR_EXPANDED = 260;
+const SIDEBAR_COLLAPSED = 80;
 
 export function DashboardLayout({
   sidebarId,
   brandLabel,
   BrandIcon,
+  navSections = [],
   navItems,
 }: DashboardLayoutProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
   const mobileOpen = useAppSelector((s) => s.ui.sidebarOpen);
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed);
-  const user = useAppSelector((s) => s.auth.user);
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches
   );
+
+  const sections = navSections.length > 0 ? navSections : [{ items: navItems ?? [] }];
+  const isArabic = i18n.language.startsWith("ar");
+  const textDir = isArabic ? "rtl" : "ltr";
+  const sidebarShellClass = isArabic ? "dashboard-shell--sidebar-end" : "dashboard-shell--sidebar-start";
+  const showSidebarLabels = isMobile ? mobileOpen : !collapsed;
+  const iconOnlySidebar = !showSidebarLabels;
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");
@@ -83,15 +78,35 @@ export function DashboardLayout({
   }, [dispatch]);
 
   const desktopWidth = collapsed ? SIDEBAR_COLLAPSED : SIDEBAR_EXPANDED;
-  const isRtl = typeof document !== "undefined" && document.documentElement.dir === "rtl";
-  const hiddenX = isRtl ? SIDEBAR_EXPANDED : -SIDEBAR_EXPANDED;
-  const iconOnlySidebar = collapsed && !mobileOpen;
-  const sidebarWidthPx = isMobile ? 0 : desktopWidth;
+  const sidebarWidthPx = isMobile ? (mobileOpen ? SIDEBAR_EXPANDED : SIDEBAR_COLLAPSED) : desktopWidth;
+
+  const closeMobile = () => {
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      dispatch(setSidebarOpen(false));
+    }
+  };
+
+  const handleSidebarToggle = () => {
+    if (isMobile) {
+      dispatch(toggleSidebar());
+      return;
+    }
+    dispatch(toggleSidebarCollapsed());
+  };
+
+  const sidebarToggleLabel = isMobile
+    ? mobileOpen
+      ? t("employee.menuCollapse")
+      : t("employee.menuToggle")
+    : collapsed
+      ? t("employee.menuExpand")
+      : t("employee.menuCollapse");
 
   return (
     <RealtimeShell>
       <div
-        className={`app-mesh dashboard-shell flex ${shellDashboard}`}
+        className={`dashboard-shell ${sidebarShellClass} flex flex-row ${shellDashboard}`}
+        dir="ltr"
         style={{ "--dash-sidebar-w": `${sidebarWidthPx}px` } as React.CSSProperties}
       >
         <AnimatePresence>
@@ -103,134 +118,77 @@ export function DashboardLayout({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.2 }}
-              className="fixed inset-0 z-40 bg-text-main/30 backdrop-blur-[2px] md:hidden"
+              className={dashboardOverlay}
               aria-label={t("employee.menuCollapse")}
               onClick={() => dispatch(setSidebarOpen(false))}
             />
           ) : null}
         </AnimatePresence>
 
-        <motion.aside
-          id={sidebarId}
-          aria-label={brandLabel}
-          data-sidebar-collapsed={iconOnlySidebar ? "true" : "false"}
-          className={`fixed inset-y-0 start-0 z-50 flex shrink-0 flex-col ${aside} md:static md:z-auto`}
-          initial={false}
-          animate={{
-            width: isMobile ? SIDEBAR_EXPANDED : desktopWidth,
-            x: isMobile && !mobileOpen ? hiddenX : 0,
-          }}
-          transition={{ type: "spring", stiffness: 420, damping: 36 }}
-        >
-          <div
-            className={`flex h-14 shrink-0 items-center border-b border-border ${iconOnlySidebar ? "justify-center px-0" : "px-3"}`}
-          >
-            <span
-              className={`inline-flex items-center text-sm font-semibold text-text-main ${iconOnlySidebar ? "justify-center" : "min-w-0 gap-2"}`}
-            >
-              <BrandIcon className="h-5 w-5 shrink-0 text-primary" aria-hidden />
-              {!iconOnlySidebar ? (
-                <span className="sidebar-brand-label truncate">{brandLabel}</span>
-              ) : null}
-            </span>
-          </div>
-          <nav className="flex-1 space-y-1 overflow-y-auto overflow-x-hidden p-2">
-            {navItems.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                title={iconOnlySidebar ? item.label : undefined}
-                onClick={() => {
-                  if (window.matchMedia("(max-width: 767px)").matches) {
-                    dispatch(setSidebarOpen(false));
-                  }
-                }}
-                className={({ isActive }) =>
-                  `${navLink} group relative ${iconOnlySidebar ? sidebarNavItemCollapsed : ""} ${isActive ? navLinkActive : ""}`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <item.icon
-                      className={isActive ? navLinkIconActive : navLinkIcon}
-                      aria-hidden
-                    />
-                    {!iconOnlySidebar ? (
-                      <span className="sidebar-nav-label truncate">{item.label}</span>
-                    ) : null}
-                    {iconOnlySidebar ? (
-                      <span className={sidebarTooltip} role="tooltip">
-                        {item.label}
-                      </span>
-                    ) : null}
-                  </>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-        </motion.aside>
-
-        <div className="dashboard-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pt-14">
-          <header className={glassHeader}>
-            <button
-              type="button"
-              className={`${iconBtn} md:hidden`}
-              onClick={() => dispatch(toggleSidebar())}
-              aria-expanded={mobileOpen}
-              aria-controls={sidebarId}
-              aria-label={mobileOpen ? t("employee.menuCollapse") : t("employee.menuToggle")}
-            >
-              {mobileOpen ? (
-                <PanelLeftClose className="h-5 w-5" aria-hidden />
-              ) : (
-                <PanelLeftOpen className="h-5 w-5" aria-hidden />
-              )}
-            </button>
-            <button
-              type="button"
-              className={`${iconBtn} hidden md:inline-flex`}
-              onClick={() => dispatch(toggleSidebarCollapsed())}
-              aria-expanded={!collapsed}
-              aria-controls={sidebarId}
-              aria-label={collapsed ? t("employee.menuExpand") : t("employee.menuCollapse")}
-            >
-              {collapsed ? (
-                <PanelLeft className="h-5 w-5" aria-hidden />
-              ) : (
-                <PanelLeftClose className="h-5 w-5" aria-hidden />
-              )}
-            </button>
-            <div className={`${headerUserMeta} hidden min-w-0 sm:block`}>
-              <span className="truncate">{user?.email}</span>
-              <span className={headerMetaDivider}> · </span>
-              <span>{user?.role}</span>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <NotificationBell />
-              <LanguageSwitcher />
-              <ThemeToggle />
-              <button
-                type="button"
-                className={logoutBtn}
-                aria-label={t("employee.logout")}
-                onClick={() => dispatch(logout())}
-              >
-                <LogOut className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">{t("employee.logout")}</span>
-              </button>
-            </div>
-          </header>
-          <main
-            id="main-content"
-            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6"
-            tabIndex={-1}
-          >
+        <div className="dashboard-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pt-[length:var(--header-height)]" dir={textDir}>
+          <DashboardTopBar />
+          <main id="main-content" className={dashboardMain} tabIndex={-1}>
             <PageTransition>
               <Outlet />
             </PageTransition>
           </main>
         </div>
+
+        <motion.aside
+          id={sidebarId}
+          aria-label={brandLabel}
+          dir={textDir}
+          data-sidebar-collapsed={iconOnlySidebar ? "true" : "false"}
+          className={`${dashboardSidebar} ${aside}`}
+          initial={false}
+          animate={{
+            width: sidebarWidthPx,
+            x: 0,
+          }}
+          transition={{ type: "spring", stiffness: 420, damping: 36 }}
+        >
+          <button
+            type="button"
+            dir={textDir}
+            className={`sidebar-brand-toggle ${dashboardSidebarHeader} ${iconOnlySidebar ? "justify-center px-0" : "gap-3 px-5"}`}
+            onClick={handleSidebarToggle}
+            aria-expanded={showSidebarLabels}
+            aria-controls={sidebarId}
+            aria-label={sidebarToggleLabel}
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[image:var(--gradient-brand)] text-white shadow-sm">
+              <BrandIcon className="h-[1.375rem] w-[1.375rem]" aria-hidden />
+            </span>
+            {showSidebarLabels ? (
+              <span className="sidebar-brand-label truncate text-base font-semibold text-text-main" dir={textDir}>
+                {brandLabel}
+              </span>
+            ) : null}
+          </button>
+
+          <nav dir={textDir} className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 py-2">
+            {sections.map((section, sectionIndex) => (
+              <div key={section.title ?? `section-${sectionIndex}`}>
+                {section.title && !iconOnlySidebar ? (
+                  <p className={sidebarSectionLabel}>{section.title}</p>
+                ) : null}
+                <div className="space-y-1">
+                  {section.items.map((item) => (
+                    <SidebarItem
+                      key={item.to}
+                      to={item.to}
+                      icon={item.icon}
+                      label={item.label}
+                      end={item.end}
+                      collapsed={iconOnlySidebar}
+                      onNavigate={closeMobile}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </nav>
+        </motion.aside>
       </div>
     </RealtimeShell>
   );

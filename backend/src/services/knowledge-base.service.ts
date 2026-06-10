@@ -13,6 +13,30 @@ export class KnowledgeBaseService {
     return this.kb.searchPublished(query);
   }
 
+  async publishedOverview(categoryId?: number) {
+    const [articles, categories, articleCount] = await Promise.all([
+      this.kb.listPublished({ categoryId }),
+      this.kb.listPublishedCategories(),
+      this.kb.countPublished(),
+    ]);
+    return {
+      articles,
+      categories: categories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        articleCount: c._count.knowledge,
+      })),
+      stats: {
+        articleCount,
+        categoryCount: categories.length,
+      },
+    };
+  }
+
+  suggestPublished(query: string) {
+    return this.kb.suggestPublished(query);
+  }
+
   async listCategories() {
     const rows = await this.categories.listAll();
     return rows.map((c) => ({ id: c.id, name: c.name }));

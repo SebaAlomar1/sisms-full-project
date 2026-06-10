@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
+import { clearAuthCookie, setAuthCookie } from "../auth/auth-cookies.js";
 import { AuthService } from "../services/auth.service.js";
 import { validateBody } from "../middleware/validate.middleware.js";
 
@@ -28,7 +29,8 @@ export function createAuthRouter(authService: AuthService): Router {
     async (req: Request, res: Response, next: NextFunction) => {
       try {
         const result = await authService.registerEmployee(req.body);
-        res.status(201).json(result);
+        setAuthCookie(res, result.token);
+        res.status(201).json({ user: result.user });
       } catch (e) {
         next(e);
       }
@@ -42,12 +44,18 @@ export function createAuthRouter(authService: AuthService): Router {
     async (req: Request, res: Response, next: NextFunction) => {
       try {
         const result = await authService.login(req.body.email, req.body.password);
-        res.json(result);
+        setAuthCookie(res, result.token);
+        res.json({ user: result.user });
       } catch (e) {
         next(e);
       }
     }
   );
+
+  router.post("/logout", (_req: Request, res: Response) => {
+    clearAuthCookie(res);
+    res.status(204).send();
+  });
 
   return router;
 }

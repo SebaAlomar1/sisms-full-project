@@ -2,20 +2,41 @@ import bcrypt from "bcryptjs";
 import { Role } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 
+/**
+ * Demo accounts (password: Password123!) used by the LoginPage shortcuts and
+ * integration tests. They expose one account per "actor" in the new public
+ * emergency-reporting workflow:
+ *   - ADMIN role  → "موظف"  (approver/triage)
+ *   - EMPLOYEE    → "مستخدم" (citizen reporter)
+ *   - TECHNICIAN  → "جهة معنية" (agency, seeded separately in ensureOrgDepartments)
+ */
 const DEMO_USERS: {
   fullName: string;
   email: string;
   role: Role;
   department: string;
 }[] = [
-  { fullName: "System Admin", email: "admin@sisms.local", role: Role.ADMIN, department: "IT" },
-  { fullName: "Jane Technician", email: "tech@sisms.local", role: Role.TECHNICIAN, department: "IT Support" },
-  { fullName: "Alex Technician", email: "tech1@sisms.local", role: Role.TECHNICIAN, department: "IT Support" },
-  { fullName: "John Employee", email: "employee@sisms.local", role: Role.EMPLOYEE, department: "Finance" },
-  { fullName: "Sam Employee", email: "employee1@sisms.local", role: Role.EMPLOYEE, department: "Finance" },
+  { fullName: "System Admin", email: "admin@sisms.local", role: Role.ADMIN, department: "Operations" },
+  {
+    fullName: "موظف المعالجة — أحمد",
+    email: "employee@sisms.local",
+    role: Role.ADMIN,
+    department: "غرفة العمليات",
+  },
+  {
+    fullName: "Citizen — User",
+    email: "user@sisms.local",
+    role: Role.EMPLOYEE,
+    department: "Citizen",
+  },
+  {
+    fullName: "مستخدم تجريبي — سارة",
+    email: "user2@sisms.local",
+    role: Role.EMPLOYEE,
+    department: "Citizen",
+  },
 ];
 
-/** Upsert demo accounts used in tests and LoginPage (password: Password123!). */
 export async function ensureDemoUsers(): Promise<void> {
   const passwordHash = await bcrypt.hash("Password123!", 10);
   for (const u of DEMO_USERS) {

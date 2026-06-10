@@ -23,31 +23,43 @@ function incidentPath(role: string | undefined, incidentId: number): string {
   return `/employee/incidents/${incidentId}`;
 }
 
-export function NotificationBell() {
+function formatBadgeCount(count: number): string {
+  if (count > 99) return "99+";
+  if (count > 9) return "9+";
+  return String(count);
+}
+
+export function NotificationBell({ buttonClassName }: { buttonClassName?: string }) {
   const { t } = useTranslation();
-  const role = useAppSelector((s) => s.auth.user?.role);
+  const user = useAppSelector((s) => s.auth.user);
+  const role = user?.role;
   const [open, setOpen] = useState(false);
-  const notes = useNotifications();
+  const notes = useNotifications({ enabled: Boolean(user) });
   const markRead = useMarkNotificationRead();
   const rows = (notes.data ?? []) as NotificationRow[];
   const count = rows.length;
+  const btnClass = buttonClassName ?? iconBtn;
 
   return (
-    <div className="relative">
+    <div className="notification-bell">
       <button
         type="button"
-        className={`${iconBtn} relative`}
+        className={btnClass}
         aria-expanded={open}
+        aria-haspopup="dialog"
         aria-label={t("notifications.bell", { count })}
         onClick={() => setOpen((o) => !o)}
       >
-        <Bell className="h-4 w-4" aria-hidden />
-        {count > 0 ? (
-          <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] font-bold text-white">
-            {count > 9 ? "9+" : count}
-          </span>
-        ) : null}
+        <Bell aria-hidden />
       </button>
+      {count > 0 ? (
+        <span
+          className={`notification-bell__badge${count > 9 ? " notification-bell__badge--wide" : ""}`}
+          aria-hidden
+        >
+          {formatBadgeCount(count)}
+        </span>
+      ) : null}
 
       <AnimatePresence>
         {open ? (
@@ -59,11 +71,13 @@ export function NotificationBell() {
               onClick={() => setOpen(false)}
             />
             <motion.div
+              role="dialog"
+              aria-label={t("notifications.title")}
               initial={{ opacity: 0, y: -8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.98 }}
               transition={{ duration: 0.18 }}
-              className="absolute end-0 top-full z-[90] mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-3 shadow-card"
+              className="notification-bell__panel"
             >
               <p className="mb-2 text-sm font-semibold text-text-main">{t("notifications.title")}</p>
               {notes.isLoading ? <p className={mutedText}>{t("notifications.loading")}</p> : null}

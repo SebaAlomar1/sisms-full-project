@@ -26,9 +26,12 @@ export function IncidentSlaPanel({ sla }: { sla: IncidentSla | null | undefined 
 
   const due = new Date(sla.dueDate);
   const now = Date.now();
+  const remainingMs = due.getTime() - now;
   const overdue = due.getTime() < now;
   const breached = sla.isEscalated || sla.escalationLevel > 0;
   const approaching = !overdue && due.getTime() - now < 2 * 60 * 60 * 1000;
+
+  const absHours = Math.round(Math.abs(remainingMs) / (1000 * 60 * 60));
 
   return (
     <section className={cardPadding}>
@@ -42,6 +45,14 @@ export function IncidentSlaPanel({ sla }: { sla: IncidentSla | null | undefined 
           <dd className={overdue || breached ? "text-warning" : "text-text-main"}>
             {due.toLocaleString()}
             {overdue ? ` · ${t("incidentDetail.slaOverdue")}` : null}
+          </dd>
+        </div>
+        <div>
+          <dt className="font-medium text-text-muted">{t("incidentDetail.slaRemaining")}</dt>
+          <dd className={overdue ? "text-error" : "text-text-main"}>
+            {overdue
+              ? t("incidentDetail.slaOverdueBy", { hours: absHours })
+              : t("incidentDetail.slaDueIn", { hours: absHours })}
           </dd>
         </div>
         <div>

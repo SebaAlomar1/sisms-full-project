@@ -39,6 +39,7 @@ export class NotificationService {
   }
 
   async onIncidentCreated(incident: Incident): Promise<void> {
+    // New citizen report → ping the approver pool (ADMIN role = "موظف").
     const adminIds = await this.users.listIdsByRole("ADMIN");
     const targets = new Set<string>(adminIds);
     if (incident.technicianId) {
@@ -65,6 +66,55 @@ export class NotificationService {
       "ASSIGNED",
       incident.id
     );
+  }
+
+  /**
+   * Approver forwarded a report to an agency. Notify the citizen (status
+   * update) and the agency (new assignment).
+   */
+  async onIncidentApproved(incident: Incident, technicianId: string): Promise<void> {
+    await this.sendToUsers(
+      [technicianId],
+      `Incident #${incident.id} "${incident.title}" was forwarded to your agency.`,
+      "ASSIGNED",
+      incident.id,
+      { sound: true }
+    );
+    if (incident.creatorId) {
+      await this.sendToUsers(
+        [incident.creatorId],
+        `Your report #${incident.id} has been approved and forwarded to the responsible agency.`,
+        "STATUS_CHANGED",
+        incident.id
+      );
+    }
+  }
+
+  /**
+   * Agency closed a report with a resolution summary. Notify the citizen
+   * (with summary preview) and the approver pool for audit.
+   */
+  async onIncidentClosed(incident: Incident, actorId: string, summary: string): Promise<void> {
+    const preview = summary.length > 160 ? `${summary.slice(0, 157)}…` : summary;
+    if (incident.creatorId && incident.creatorId !== actorId) {
+      await this.sendToUsers(
+        [incident.creatorId],
+        `Your report #${incident.id} has been resolved. Summary: ${preview}`,
+        "STATUS_CHANGED",
+        incident.id,
+        { sound: true }
+      );
+    }
+    const adminIds = await this.users.listIdsByRole("ADMIN");
+    const adminTargets = adminIds.filter((id) => id !== actorId);
+    if (adminTargets.length > 0) {
+      await this.sendToUsers(
+        adminTargets,
+        `Incident #${incident.id} closed by the assigned agency.`,
+        "STATUS_CHANGED",
+        incident.id
+      );
+    }
   }
 
   async onStatusChanged(incident: Incident, actorId: string): Promise<void> {

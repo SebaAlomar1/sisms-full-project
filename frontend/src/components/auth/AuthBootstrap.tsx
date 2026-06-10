@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import axios from "axios";
 import { api } from "../../api/axios";
+import { signOut } from "../../api/authSession";
 import { useAppDispatch, useAppSelector } from "../../hooks/useAppSelector";
-import { logout, setCredentials } from "../../store/authSlice";
+import { clearSession, setCredentials } from "../../store/authSlice";
 import type { AuthUser } from "../../types/auth";
 
 type ProfileResponse = {
@@ -11,17 +12,21 @@ type ProfileResponse = {
   role: AuthUser["role"];
 };
 
-/** Sync Redux auth from API when a token exists (fixes stale or incomplete localStorage). */
 export function AuthBootstrap() {
   const dispatch = useAppDispatch();
-  const token = useAppSelector((s) => s.auth.token);
-  const user = useAppSelector((s) => s.auth.user);
+  const status = useAppSelector((s) => s.auth.status);
 
   useEffect(() => {
-    if (!token) return;
+    try {
+      localStorage.removeItem("sisms_token");
+      localStorage.removeItem("sisms_user");
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
-    const hasValidUser = Boolean(user?.id && user?.role);
-    if (hasValidUser) return;
+  useEffect(() => {
+    if (status !== "unknown") return;
 
     let cancelled = false;
 
@@ -29,29 +34,24 @@ export function AuthBootstrap() {
       .get<ProfileResponse>("/api/users/me")
       .then(({ data }) => {
         if (cancelled) return;
-        dispatch(
-          setCredentials({
-            token,
-            user: { id: data.id, email: data.email, role: data.role },
-          })
-        );
+        dispatch(setCredentials({ user: { id: data.id, email: data.email, role: data.role } }));
       })
       .catch(() => {
         if (cancelled) return;
-        dispatch(logout());
+        dispatch(clearSession());
       });
 
     return () => {
       cancelled = true;
     };
-  }, [token, user?.id, user?.role, dispatch]);
+  }, [status, dispatch]);
 
   useEffect(() => {
     const id = api.interceptors.response.use(
       (res) => res,
       (err) => {
         if (axios.isAxiosError(err) && err.response?.status === 401) {
-          dispatch(logout());
+          void signOut(dispatch);
         }
         return Promise.reject(err);
       }

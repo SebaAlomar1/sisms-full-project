@@ -1,13 +1,56 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../axios";
 
-export function useIncidents(filters?: { status?: string; priority?: string; categoryId?: number }) {
+export type IncidentsListFilters = {
+  status?: string;
+  priority?: string;
+  categoryId?: number;
+  sort?: "newest" | "oldest" | "priority";
+};
+
+export type IncidentsPagedParams = IncidentsListFilters & {
+  page: number;
+  pageSize: number;
+};
+
+export type IncidentsPagedResult<T = unknown> = {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+/** Full list (legacy — prefer useIncidentsRecent on dashboards). */
+export function useIncidents(filters?: IncidentsListFilters) {
   return useQuery({
     queryKey: ["incidents", filters],
     queryFn: async () => {
       const { data } = await api.get("/api/incidents", { params: filters });
+      return data as unknown[];
+    },
+  });
+}
+
+/** Recent incidents for dashboard widgets. */
+export function useIncidentsRecent<T = unknown>(limit = 8) {
+  return useQuery({
+    queryKey: ["incidents", "recent", limit],
+    queryFn: async () => {
+      const { data } = await api.get<T[]>("/api/incidents/recent", { params: { limit } });
       return data;
     },
+  });
+}
+
+/** Paginated list for incident table pages. */
+export function useIncidentsPaged<T = unknown>(params: IncidentsPagedParams) {
+  return useQuery({
+    queryKey: ["incidents", "paged", params],
+    queryFn: async () => {
+      const { data } = await api.get("/api/incidents", { params });
+      return data as IncidentsPagedResult<T>;
+    },
+    placeholderData: (prev) => prev,
   });
 }
 
@@ -59,7 +102,6 @@ export function useCreateIncident() {
       title: string;
       description: string;
       location: string;
-      serviceDepartmentId: number;
     }) => {
       const { data } = await api.post("/api/incidents", payload);
       return data;
@@ -102,6 +144,22 @@ export function useAssignIncident(id: number) {
   return useMutation({
     mutationFn: async (technicianId: string) => {
       const { data } = await api.patch(`/api/incidents/${id}/assign`, { technicianId });
+      return data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["incidents"] });
+      void qc.invalidateQueries({ queryKey: ["incident", id] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
+    },
+  });
+}
+
+export function useApproveIncident(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { serviceDepartmentId: number }) => {
+      const { data } = await api.post(`/api/incidents/${id}/approve`, payload);
       return data;
     },
     onSuccess: () => {

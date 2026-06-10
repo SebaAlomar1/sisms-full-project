@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
-import { btnGhost, modalBackdrop, modalPanel } from "../../theme/classes";
+import { btnGhost, modalBackdrop, modalPanel, typeCardTitle, typeSmall } from "../../theme/classes";
 
 type ModalProps = {
   open: boolean;
@@ -12,9 +12,10 @@ type ModalProps = {
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
+  size?: "md" | "lg" | "xl";
 };
 
-export function Modal({ open, onClose, title, description, children, footer }: ModalProps) {
+export function Modal({ open, onClose, title, description, children, footer, size = "md" }: ModalProps) {
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -32,6 +33,8 @@ export function Modal({ open, onClose, title, description, children, footer }: M
   }, [open, onClose]);
 
   if (typeof document === "undefined") return null;
+
+  const sizeClass = size === "xl" ? "sm:max-w-5xl" : size === "lg" ? "sm:max-w-3xl" : "sm:max-w-lg";
 
   return createPortal(
     <AnimatePresence>
@@ -55,16 +58,16 @@ export function Modal({ open, onClose, title, description, children, footer }: M
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 16 }}
             transition={{ type: "spring", stiffness: 380, damping: 28 }}
-            className={modalPanel}
+            className={`${modalPanel} ${sizeClass}`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 id="modal-title" className="text-xl font-semibold tracking-tight text-text-main">
+                <h2 id="modal-title" className={typeCardTitle}>
                   {title}
                 </h2>
                 {description ? (
-                  <p className="mt-1 text-sm text-text-secondary">{description}</p>
+                  <p className={`mt-1 ${typeSmall}`}>{description}</p>
                 ) : null}
               </div>
               <button type="button" className={btnGhost} onClick={onClose} aria-label={t("common.close")}>

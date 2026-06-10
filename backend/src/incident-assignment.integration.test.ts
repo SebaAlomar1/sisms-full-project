@@ -1,191 +1,126 @@
 import { describe, expect, it } from "vitest";
-
 import request from "supertest";
 
 import { createExpressApp } from "./app.js";
-
 import { buildDependencies } from "./bootstrap/container.js";
-
 import { prisma } from "./lib/prisma.js";
 
-
+import { AUTH_COOKIE_NAME } from "./auth/auth-token.js";
 
 async function login(app: ReturnType<typeof createExpressApp>, email: string): Promise<string> {
-
   const res = await request(app)
-
     .post("/api/auth/login")
-
     .send({ email, password: "Password123!" });
-
   expect(res.status).toBe(200);
-
-  return res.body.token as string;
-
+  const setCookie = res.headers["set-cookie"];
+  const cookies = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
+  const authCookie = cookies.find((row) => row.startsWith(`${AUTH_COOKIE_NAME}=`));
+  expect(authCookie).toBeTruthy();
+  const token = authCookie!.slice(`${AUTH_COOKIE_NAME}=`.length).split(";")[0]!;
+  return decodeURIComponent(token);
 }
 
-
-
-describe("Department routing and technician visibility", () => {
-
+describe("Public-emergency workflow: pending → approved → closed", () => {
   const app = createExpressApp(buildDependencies(null));
 
-
-
-  it("routes incident to department technician and keeps visible after resolve", async () => {
-
-    const employee = await prisma.user.findUnique({ where: { email: "employee@sisms.local" } });
-
-    const admin = await prisma.user.findUnique({ where: { email: "admin@sisms.local" } });
-
-    const itDept = await prisma.serviceDepartment.findUnique({ where: { code: "IT" } });
-
-    const itTech = await prisma.user.findUnique({ where: { email: "tech-it@sisms.local" } });
-
+  it("citizen submits, approver forwards, agency closes; row hidden from active admin queue after close", async () => {
+    const citizen = await prisma.user.findUnique({ where: { email: "user@sisms.local" } });
+    const approver = await prisma.user.findUnique({ where: { email: "employee@sisms.local" } });
+    const electricityDept = await prisma.serviceDepartment.findUnique({ where: { code: "ELECTRICITY" } });
+    const agency = await prisma.user.findUnique({ where: { email: "agency-electricity@sisms.local" } });
     const category = await prisma.category.findFirst();
 
-    expect(employee).toBeTruthy();
-
-    expect(admin).toBeTruthy();
-
-    expect(itDept?.defaultTechnicianId).toBeTruthy();
-
-    expect(itTech).toBeTruthy();
-
+    expect(citizen).toBeTruthy();
+    expect(approver).toBeTruthy();
+    expect(electricityDept?.defaultTechnicianId).toBeTruthy();
+    expect(agency).toBeTruthy();
     expect(category).toBeTruthy();
 
+    const citizenToken = await login(app, "user@sisms.local");
+    const approverToken = await login(app, "employee@sisms.local");
+    const agencyToken = await login(app, "agency-electricity@sisms.local");
 
-
-    const employeeToken = await login(app, "employee@sisms.local");
-
-    const adminToken = await login(app, "admin@sisms.local");
-
-    const techToken = await login(app, "tech-it@sisms.local");
-
-
-
+    // 1. Citizen creates → PENDING (NEW), no technician AND no department yet.
+    //    Citizens no longer choose a department; the approver picks it later.
     const createRes = await request(app)
-
       .post("/api/incidents")
-
-      .set("Authorization", `Bearer ${employeeToken}`)
-
+      .set("Authorization", `Bearer ${citizenToken}`)
       .send({
-
-        title: `Dept route test ${Date.now()}`,
-
-        description: "Routed by department",
-
-        location: "HQ",
-
-        serviceDepartmentId: itDept!.id,
-
+        title: `Power outage test ${Date.now()}`,
+        description: "Power has been out in the neighbourhood for over an hour.",
+        location: "District 7",
       });
-
     expect(createRes.status).toBe(201);
-
     const incidentId = createRes.body.incident.id as number;
+    expect(createRes.body.incident.status).toBe("NEW");
+    expect(createRes.body.incident.technicianId).toBeNull();
+    expect(createRes.body.incident.serviceDepartmentId).toBeNull();
 
-    expect(createRes.body.incident.technicianId).toBe(itTech!.id);
-
-    expect(createRes.body.incident.status).toBe("IN_PROGRESS");
-
-
-
-    const otherTechList = await request(app)
-
+    // 2. Citizen can see their own pending report.
+    const citizenList = await request(app)
       .get("/api/incidents")
+      .set("Authorization", `Bearer ${citizenToken}`);
+    expect(citizenList.status).toBe(200);
+    expect((citizenList.body as { id: number }[]).map((r) => r.id)).toContain(incidentId);
 
-      .set("Authorization", `Bearer ${await login(app, "tech-finance@sisms.local")}`);
+    // 3. Approve without picking a department → 400 (department now required).
+    const noDeptApprove = await request(app)
+      .post(`/api/incidents/${incidentId}/approve`)
+      .set("Authorization", `Bearer ${approverToken}`)
+      .send({});
+    expect(noDeptApprove.status).toBe(400);
 
-    expect(otherTechList.status).toBe(200);
+    // 4. Approver picks the electricity department → IN_PROGRESS, agency assigned.
+    const approveRes = await request(app)
+      .post(`/api/incidents/${incidentId}/approve`)
+      .set("Authorization", `Bearer ${approverToken}`)
+      .send({ serviceDepartmentId: electricityDept!.id });
+    expect(approveRes.status).toBe(200);
+    expect(approveRes.body.status).toBe("IN_PROGRESS");
+    expect(approveRes.body.technicianId).toBe(agency!.id);
+    expect(approveRes.body.serviceDepartmentId).toBe(electricityDept!.id);
 
-    const otherIds = (otherTechList.body as { id: number }[]).map((r) => r.id);
-
-    expect(otherIds).not.toContain(incidentId);
-
-
-
-    const techList = await request(app)
-
-      .get("/api/incidents")
-
-      .set("Authorization", `Bearer ${techToken}`);
-
-    expect(techList.status).toBe(200);
-
-    expect((techList.body as { id: number }[]).map((r) => r.id)).toContain(incidentId);
-
-
-
-    const resolveRes = await request(app)
-
-      .patch(`/api/incidents/${incidentId}/status`)
-
-      .set("Authorization", `Bearer ${techToken}`)
-
-      .send({ status: "RESOLVED", resolutionSummary: "تم إصلاح المشكلة واختبار الاتصال." });
-
-    expect(resolveRes.status).toBe(200);
-
-    expect(resolveRes.body.status).toBe("RESOLVED");
-
-
-
+    // 5. Agency closes the report with a resolution summary.
     const closeRes = await request(app)
-
       .patch(`/api/incidents/${incidentId}/status`)
-
-      .set("Authorization", `Bearer ${techToken}`)
-
+      .set("Authorization", `Bearer ${agencyToken}`)
       .send({
-
         status: "CLOSED",
-
-        resolutionSummary: "أغلقت البلاغ بعد التأكد من عمل الحل لدى الموظف.",
-
+        resolutionSummary: "تم إصلاح خط النقل واستعادة التيار للحي.",
       });
-
     expect(closeRes.status).toBe(200);
-
     expect(closeRes.body.status).toBe("CLOSED");
+    expect(closeRes.body.resolvedAt).toBeTruthy();
 
-
-
-    const adminListAfter = await request(app)
-
+    // 6. Closed report disappears from the approver's active queue …
+    const approverListAfter = await request(app)
       .get("/api/incidents")
+      .set("Authorization", `Bearer ${approverToken}`);
+    expect(approverListAfter.status).toBe(200);
+    expect((approverListAfter.body as { id: number }[]).find((r) => r.id === incidentId)).toBeUndefined();
 
-      .set("Authorization", `Bearer ${adminToken}`);
+    // 7. … but the citizen can still find it via paginated list with status=CLOSED.
+    const closedRes = await request(app)
+      .get("/api/incidents")
+      .query({ page: 1, pageSize: 50, status: "CLOSED" })
+      .set("Authorization", `Bearer ${citizenToken}`);
+    expect(closedRes.status).toBe(200);
+    const closedRow = (closedRes.body as { items: { id: number; resolvedAt: string | null }[] }).items.find(
+      (r) => r.id === incidentId
+    );
+    expect(closedRow).toBeTruthy();
+    expect(closedRow!.resolvedAt).toBeTruthy();
 
-    expect(adminListAfter.status).toBe(200);
-
-    const row = (adminListAfter.body as { id: number; status: string }[]).find((r) => r.id === incidentId);
-
-    expect(row).toBeUndefined();
-
-
-
-    const adminStatusAttempt = await request(app)
-
+    // Approver cannot use the status endpoint — that's the agency's job.
+    const approverStatusAttempt = await request(app)
       .patch(`/api/incidents/${incidentId}/status`)
-
-      .set("Authorization", `Bearer ${adminToken}`)
-
+      .set("Authorization", `Bearer ${approverToken}`)
       .send({ status: "IN_PROGRESS" });
-
-    expect(adminStatusAttempt.status).toBe(403);
-
-
+    expect(approverStatusAttempt.status).toBe(403);
 
     await prisma.slaManagement.deleteMany({ where: { incidentId } });
-
     await prisma.auditLog.deleteMany({ where: { incidentId } });
-
+    await prisma.aiAnalysis.deleteMany({ where: { incidentId } });
     await prisma.incident.delete({ where: { id: incidentId } });
-
   });
-
 });
-
-

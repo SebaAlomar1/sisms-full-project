@@ -1,6 +1,6 @@
-# SISMS — Smart Incident & Service Management System
+# بلاغ (Balagh) — Public Incident & Emergency Reporting Platform
 
-Monorepo for incident reporting, technician workflows, admin analytics, knowledge base, SLA escalation, and role-based access control.
+Monorepo for citizen-led public incident reporting, employee triage and routing, concerned-agency response, admin analytics, knowledge base, SLA escalation, and role-based access control.
 
 ## Prerequisites
 

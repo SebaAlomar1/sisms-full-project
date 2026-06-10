@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Pencil, Plus, Trash2, Users } from "lucide-react";
@@ -10,26 +10,20 @@ import {
   type UserRole,
 } from "../../api/hooks/useUsers";
 import { formatApiError } from "../../utils/formatApiError";
+import { DataTable, type Column } from "../../components/common/DataTable";
 import { Modal } from "../../components/ui/Modal";
 import {
   alertError,
   btnDanger,
-  btnGhost,
   btnPrimary,
   btnSecondary,
   label,
-  mutedText,
   pageLead,
   pageTitle,
   sectionIconPrimary,
   select,
-  table,
-  tableCell,
-  tableHead,
-  tableHeadCell,
-  tableRow,
-  tableWrap,
   textError,
+  typeSmall,
 } from "../../theme/classes";
 
 const ROLES: UserRole[] = ["EMPLOYEE", "TECHNICIAN", "ADMIN"];
@@ -37,6 +31,8 @@ const ROLES: UserRole[] = ["EMPLOYEE", "TECHNICIAN", "ADMIN"];
 function roleLabelKey(role: UserRole) {
   return `admin.usersRole_${role}` as const;
 }
+
+type UserRow = SystemUserRow & Record<string, unknown>;
 
 export function AdminUsersPage() {
   const { t } = useTranslation();
@@ -47,6 +43,8 @@ export function AdminUsersPage() {
   const [deleting, setDeleting] = useState<SystemUserRow | null>(null);
   const [role, setRole] = useState<UserRole>("EMPLOYEE");
   const [message, setMessage] = useState<string | null>(null);
+
+  const rows = useMemo(() => (q.data ?? []) as UserRow[], [q.data]);
 
   const openEdit = (user: SystemUserRow) => {
     setMessage(null);
@@ -82,6 +80,35 @@ export function AdminUsersPage() {
     }
   };
 
+  const columns: Column<UserRow>[] = [
+    {
+      key: "fullName",
+      header: t("admin.technColName"),
+      render: (row) => <span className="font-semibold text-text-main">{row.fullName}</span>,
+    },
+    {
+      key: "email",
+      header: t("admin.technColEmail"),
+      hideOnMobile: true,
+      render: (row) => <span className="truncate text-text-secondary">{row.email}</span>,
+    },
+    {
+      key: "department",
+      header: t("admin.technColDept"),
+      hideOnMobile: true,
+      render: (row) => row.department,
+    },
+    {
+      key: "role",
+      header: t("admin.usersColRole"),
+      render: (row) => (
+        <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 type-caption font-semibold text-primary ring-1 ring-primary/25">
+          {t(roleLabelKey(row.role))}
+        </span>
+      ),
+    },
+  ];
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -98,104 +125,31 @@ export function AdminUsersPage() {
         </Link>
       </div>
 
-      {q.isLoading ? <p className={mutedText}>{t("admin.usersLoading")}</p> : null}
       {q.isError ? (
         <p className={textError}>{t("admin.usersError", { message: formatApiError(q.error, t) })}</p>
       ) : null}
 
-      {q.data && q.data.length === 0 ? <p className={mutedText}>{t("admin.usersEmpty")}</p> : null}
-
-      {q.data && q.data.length > 0 ? (
-        <>
-          <div className="space-y-3 md:hidden">
-            {q.data.map((row) => (
-              <article
-                key={row.id}
-                className="rounded-xl border border-border bg-surface p-4 shadow-card"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-text-main">{row.fullName}</p>
-                    <p className="truncate text-sm text-text-secondary">{row.email}</p>
-                    <p className="text-sm text-text-muted">{row.department}</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary ring-1 ring-primary/25">
-                    {t(roleLabelKey(row.role))}
-                  </span>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    className={`${btnGhost} gap-1.5 text-primary hover:bg-primary/10`}
-                    onClick={() => openEdit(row)}
-                  >
-                    <Pencil className="h-4 w-4" aria-hidden />
-                    {t("admin.usersEditBtnShort")}
-                  </button>
-                  <button
-                    type="button"
-                    className={`${btnGhost} gap-1.5 text-error hover:bg-error/10`}
-                    onClick={() => openDelete(row)}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                    {t("admin.usersDeleteBtnShort")}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          <div className={`${tableWrap} hidden md:block`}>
-            <table className={table}>
-              <thead className={tableHead}>
-                <tr>
-                  <th className={tableHeadCell}>{t("admin.technColName")}</th>
-                  <th className={tableHeadCell}>{t("admin.technColEmail")}</th>
-                  <th className={tableHeadCell}>{t("admin.technColDept")}</th>
-                  <th className={tableHeadCell}>{t("admin.usersColRole")}</th>
-                  <th className={`${tableHeadCell} text-end`}>{t("admin.usersColActions")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {q.data.map((row) => (
-                  <tr key={row.id} className={tableRow}>
-                    <td className={tableCell}>{row.fullName}</td>
-                    <td className={tableCell}>{row.email}</td>
-                    <td className={tableCell}>{row.department}</td>
-                    <td className={tableCell}>
-                      <span className="inline-flex rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary ring-1 ring-primary/25">
-                        {t(roleLabelKey(row.role))}
-                      </span>
-                    </td>
-                    <td className={`${tableCell} text-end`}>
-                      <div className="flex justify-end gap-1">
-                        <button
-                          type="button"
-                          className={`${btnGhost} gap-1.5 px-3 py-1.5 text-primary hover:bg-primary/10`}
-                          onClick={() => openEdit(row)}
-                          aria-label={t("admin.usersEditBtn", { name: row.fullName })}
-                        >
-                          <Pencil className="h-4 w-4 shrink-0" aria-hidden />
-                          {t("admin.usersEditBtnShort")}
-                        </button>
-                        <button
-                          type="button"
-                          className={`${btnGhost} gap-1.5 px-3 py-1.5 text-error hover:bg-error/10`}
-                          onClick={() => openDelete(row)}
-                          aria-label={t("admin.usersDeleteBtn", { name: row.fullName })}
-                        >
-                          <Trash2 className="h-4 w-4 shrink-0" aria-hidden />
-                          {t("admin.usersDeleteBtnShort")}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      ) : null}
+      <DataTable
+        caption={t("admin.usersTitle")}
+        columns={columns}
+        rows={rows}
+        isLoading={q.isLoading}
+        emptyMessage={t("admin.usersEmpty")}
+        rowKey={(row) => row.id}
+        getRowActions={(row) => [
+          {
+            label: t("admin.usersEditBtnShort"),
+            icon: <Pencil className="h-4 w-4" aria-hidden />,
+            onClick: () => openEdit(row),
+          },
+          {
+            label: t("admin.usersDeleteBtnShort"),
+            icon: <Trash2 className="h-4 w-4" aria-hidden />,
+            destructive: true,
+            onClick: () => openDelete(row),
+          },
+        ]}
+      />
 
       <Modal
         open={!!editing}
@@ -261,7 +215,7 @@ export function AdminUsersPage() {
           </>
         }
       >
-        <p className="text-sm text-text-secondary">{t("admin.usersDeleteWarning")}</p>
+        <p className={`${typeSmall} text-text-secondary`}>{t("admin.usersDeleteWarning")}</p>
         {message && deleting ? <p className={`mt-3 ${alertError}`}>{message}</p> : null}
       </Modal>
     </div>

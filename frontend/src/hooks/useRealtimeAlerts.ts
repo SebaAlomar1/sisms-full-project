@@ -18,15 +18,7 @@ type NotificationPayload = {
 };
 
 function shouldPlaySound(payload?: NotificationPayload): boolean {
-  if (payload?.sound === false) return false;
-  const t = payload?.type;
-  return (
-    t === "INCIDENT_CREATED" ||
-    t === "ESCALATION" ||
-    t === "SLA_WARNING" ||
-    t === "STATUS_CHANGED" ||
-    t === "ASSIGNED"
-  );
+  return payload?.sound !== false;
 }
 
 /** Real-time notifications: invalidate caches, optional sound, toast banner. */

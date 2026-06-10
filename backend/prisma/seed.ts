@@ -1,6 +1,8 @@
 import { PrismaClient, Role, IncidentPriority, IncidentStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { formatKbArticleContent, KB_ARTICLES_SEED } from "./kb-articles-data.js";
+import { formatKbArticleContent, KB_ARTICLES_SEED } from "../src/domain/kb-articles-data.js";
+import { ORG_DEPARTMENTS_SEED } from "../src/domain/org-departments.js";
+import { PUBLIC_EMERGENCY_CATEGORIES } from "../src/domain/categories.js";
 
 const prisma = new PrismaClient();
 
@@ -15,6 +17,7 @@ async function main() {
   await prisma.incident.deleteMany();
   await prisma.knowledgeBase.deleteMany();
   await prisma.category.deleteMany();
+  await prisma.serviceDepartment.deleteMany();
   await prisma.slaPolicy.deleteMany();
   await prisma.user.deleteMany();
 
@@ -31,214 +34,151 @@ async function main() {
 
   const passwordHash = await bcrypt.hash("Password123!", 10);
 
+  // System admin — keeps the existing "admin@sisms.local" email so older
+  // integrations still work, but conceptually plays the "موظف" approver role.
   const admin = await prisma.user.create({
     data: {
       fullName: "System Admin",
       email: "admin@sisms.local",
       passwordHash,
       role: Role.ADMIN,
-      department: "IT",
+      department: "Operations",
     },
   });
 
-  const technicians = await Promise.all([
+  // Dedicated approver account ("الموظف")
+  const approver = await prisma.user.create({
+    data: {
+      fullName: "موظف المعالجة — أحمد",
+      email: "employee@sisms.local",
+      passwordHash,
+      role: Role.ADMIN,
+      department: "غرفة العمليات",
+    },
+  });
+
+  // Citizen accounts ("المستخدم")
+  const citizens = await Promise.all([
     prisma.user.create({
       data: {
-        fullName: "Jane Technician",
-        email: "tech@sisms.local",
+        fullName: "Citizen — User",
+        email: "user@sisms.local",
         passwordHash,
-        role: Role.TECHNICIAN,
-        department: "IT Support",
+        role: Role.EMPLOYEE,
+        department: "Citizen",
       },
     }),
     prisma.user.create({
       data: {
-        fullName: "Alex Technician",
-        email: "tech1@sisms.local",
+        fullName: "مستخدم تجريبي — سارة",
+        email: "user2@sisms.local",
         passwordHash,
-        role: Role.TECHNICIAN,
-        department: "IT Support",
-      },
-    }),
-    prisma.user.create({
-      data: {
-        fullName: "Omar Al-Rashid",
-        email: "tech2@sisms.local",
-        passwordHash,
-        role: Role.TECHNICIAN,
-        department: "Network Operations",
-      },
-    }),
-    prisma.user.create({
-      data: {
-        fullName: "Sara Hassan",
-        email: "tech3@sisms.local",
-        passwordHash,
-        role: Role.TECHNICIAN,
-        department: "Desktop Support",
-      },
-    }),
-    prisma.user.create({
-      data: {
-        fullName: "Khalid Mansour",
-        email: "tech4@sisms.local",
-        passwordHash,
-        role: Role.TECHNICIAN,
-        department: "Infrastructure",
+        role: Role.EMPLOYEE,
+        department: "Citizen",
       },
     }),
   ]);
 
-  const employees = await Promise.all([
-    prisma.user.create({
+  // Agencies ("الجهات المعنية") — one user + one service_department per authority
+  const agencies = [] as { id: string; email: string; deptId: number; code: string }[];
+  for (const dept of ORG_DEPARTMENTS_SEED) {
+    const agencyUser = await prisma.user.create({
       data: {
-        fullName: "John Employee",
-        email: "employee@sisms.local",
+        fullName: dept.technician.fullName,
+        email: dept.technician.email,
         passwordHash,
-        role: Role.EMPLOYEE,
-        department: "Finance",
+        role: Role.TECHNICIAN,
+        department: dept.technician.department,
       },
-    }),
-    prisma.user.create({
+    });
+    const serviceDept = await prisma.serviceDepartment.create({
       data: {
-        fullName: "Sam Employee",
-        email: "employee1@sisms.local",
-        passwordHash,
-        role: Role.EMPLOYEE,
-        department: "Finance",
+        code: dept.code,
+        nameAr: dept.nameAr,
+        nameEn: dept.nameEn,
+        sortOrder: dept.sortOrder,
+        isActive: true,
+        defaultTechnicianId: agencyUser.id,
       },
-    }),
-    prisma.user.create({
-      data: {
-        fullName: "Layla Ahmad",
-        email: "employee2@sisms.local",
-        passwordHash,
-        role: Role.EMPLOYEE,
-        department: "Human Resources",
-      },
-    }),
-    prisma.user.create({
-      data: {
-        fullName: "Youssef Karim",
-        email: "employee3@sisms.local",
-        passwordHash,
-        role: Role.EMPLOYEE,
-        department: "Marketing",
-      },
-    }),
-    prisma.user.create({
-      data: {
-        fullName: "Nour Saleh",
-        email: "employee4@sisms.local",
-        passwordHash,
-        role: Role.EMPLOYEE,
-        department: "Operations",
-      },
-    }),
-  ]);
-
-  const tech = technicians[0];
-  const employee = employees[0];
-
-  const [hardware, network, software] = await Promise.all([
-    prisma.category.create({
-      data: { name: "Hardware", description: "Desks, laptops, peripherals" },
-    }),
-    prisma.category.create({
-      data: { name: "Network", description: "Wi-Fi, VPN, connectivity" },
-    }),
-    prisma.category.create({
-      data: { name: "Software", description: "Applications and OS issues" },
-    }),
-  ]);
-
-  const kbCategoryIds = new Map<string, number>();
-  for (const article of KB_ARTICLES_SEED) {
-    if (!kbCategoryIds.has(article.categoryName)) {
-      const cat = await prisma.category.create({
-        data: { name: article.categoryName, description: article.categoryDescription },
-      });
-      kbCategoryIds.set(article.categoryName, cat.id);
-    }
+    });
+    agencies.push({ id: agencyUser.id, email: agencyUser.email, deptId: serviceDept.id, code: dept.code });
   }
 
+  void agencies; // seeded for login + later assignment
+
+  // Public-emergency categories: one per concerned-agency department. These
+  // are the only categories the AI classifier is allowed to pick from (see
+  // AiAnalysisService.classifyForNewIncident). Any other categories created
+  // later by KB seeding remain in the DB but are filtered out at AI time.
+  const categoryByCode = new Map<string, { id: number; name: string }>();
+  for (const c of PUBLIC_EMERGENCY_CATEGORIES) {
+    const created = await prisma.category.create({
+      data: { name: c.name, description: c.description },
+    });
+    categoryByCode.set(c.code, created);
+  }
+  const electricityCat = categoryByCode.get("ELECTRICITY")!;
+
+  const kbCategoryByName = new Map(
+    [...categoryByCode.values()].map((c) => [c.name, c.id] as const)
+  );
+
   for (const article of KB_ARTICLES_SEED) {
+    const categoryId = kbCategoryByName.get(article.categoryName);
+    if (!categoryId) {
+      throw new Error(`Missing public-emergency category for KB article: ${article.categoryName}`);
+    }
     await prisma.knowledgeBase.create({
       data: {
         title: article.title,
-        content: formatKbArticleContent(article.problem, article.steps),
-        categoryId: kbCategoryIds.get(article.categoryName)!,
-        authorId: tech.id,
+        content: formatKbArticleContent(article),
+        categoryId,
+        authorId: approver.id,
         isPublished: true,
       },
     });
   }
 
-  const networkKb = await prisma.knowledgeBase.findFirst({
-    where: { title: "الإنترنت لا يعمل رغم الاتصال" },
-  });
-
-  await prisma.knowledgeBase.create({
+  // Sample pending citizen report so the approver dashboard has something to act on.
+  // No serviceDepartmentId yet — the approver picks the department.
+  const sample = await prisma.incident.create({
     data: {
-      title: "Printer offline checklist (draft)",
-      content: "Step 1: Check cable.\nStep 2: Restart print spooler.\nThis article is a draft for admin approval testing.",
-      categoryId: hardware.id,
-      authorId: tech.id,
-      isPublished: false,
-    },
-  });
-
-  const incident = await prisma.incident.create({
-    data: {
-      title: "VPN not connecting from office",
-      description: "Urgent: VPN fails on laptop after update",
-      location: "Building A",
+      title: "انقطاع التيار الكهربائي في الحي",
+      description: "انقطعت الكهرباء عن أكثر من 20 منزلًا في الحي منذ ساعة، ولا توجد عاصفة.",
+      location: "حي النصر، شارع 12",
       priority: IncidentPriority.HIGH,
       status: IncidentStatus.NEW,
-      creatorId: employee.id,
-      technicianId: tech.id,
-      categoryId: network.id,
+      creatorId: citizens[0].id,
+      categoryId: electricityCat.id,
     },
   });
 
   await prisma.slaManagement.create({
     data: {
-      incidentId: incident.id,
+      incidentId: sample.id,
       dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
       escalationLevel: 0,
       isEscalated: false,
     },
   });
 
-  await prisma.slaPolicy.upsert({
-    where: { id: 1 },
-    create: {
-      id: 1,
-      hoursHigh: 24,
-      hoursMedium: 72,
-      hoursLow: 168,
-      maxEscalationLevels: 3,
-      cooldownHours: 24,
-    },
-    update: {},
-  });
-
   await prisma.aiAnalysis.create({
     data: {
-      incidentId: incident.id,
-      predictedCategoryId: network.id,
-      confidenceScore: 0.91,
-      suggestedKbId: networkKb?.id ?? null,
+      incidentId: sample.id,
+      predictedCategoryId: electricityCat.id,
+      confidenceScore: 0.93,
     },
   });
+
+  void approver;
 
   // eslint-disable-next-line no-console
   console.log("Seed complete", {
     admin: admin.email,
-    technicians: technicians.length,
-    employees: employees.length,
-    sampleTech: tech.email,
-    sampleEmployee: employee.email,
+    approver: approver.email,
+    citizens: citizens.map((c) => c.email),
+    agencies: agencies.map((a) => a.email),
+    samplePendingReport: sample.id,
   });
 }
 

@@ -3,6 +3,12 @@ import { api } from "../axios";
 
 export type CategoryOption = { id: number; name: string };
 
+export type KbSuggestion = {
+  id: number;
+  title: string;
+  category?: { name: string };
+};
+
 export type KbDraftRow = {
   id: number;
   title: string;
@@ -21,6 +27,34 @@ export type KbDraftPayload = {
   attachmentsUrl?: string | null;
 };
 
+export type KbPublishedArticle = {
+  id: number;
+  title: string;
+  content: string;
+  createdAt: string;
+  category?: { id: number; name: string };
+  author?: { id: string; fullName: string };
+};
+
+export type KbOverview = {
+  articles: KbPublishedArticle[];
+  categories: { id: number; name: string; articleCount: number }[];
+  stats: { articleCount: number; categoryCount: number };
+};
+
+export function useKbOverview(categoryId?: number | null) {
+  return useQuery({
+    queryKey: ["kbOverview", categoryId ?? "all"],
+    queryFn: async () => {
+      const { data } = await api.get<KbOverview>("/api/knowledge-base/overview", {
+        params: categoryId ? { categoryId } : undefined,
+      });
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
+
 export function useKbSearch(query: string) {
   return useQuery({
     queryKey: ["kbSearch", query],
@@ -29,6 +63,21 @@ export function useKbSearch(query: string) {
       return data;
     },
     enabled: query.trim().length > 0,
+  });
+}
+
+export function useKbSuggestions(query: string, enabled = true) {
+  const trimmed = query.trim();
+  return useQuery({
+    queryKey: ["kbSuggestions", trimmed],
+    queryFn: async () => {
+      const { data } = await api.get<KbSuggestion[]>("/api/knowledge-base/suggestions", {
+        params: { q: trimmed },
+      });
+      return data;
+    },
+    enabled: enabled && trimmed.length > 0,
+    staleTime: 30_000,
   });
 }
 

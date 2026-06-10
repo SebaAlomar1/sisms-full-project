@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../axios";
 
-export type AuditLogRow = {
+export type AuditLogRow = Record<string, unknown> & {
   id: number;
   incidentId: number;
   action: string;
@@ -17,6 +17,13 @@ export type AuditLogRow = {
   };
 };
 
+export type AuditLogsPagedResult = {
+  items: AuditLogRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
 export function useAuditLogs(params?: { incidentId?: number; limit?: number; offset?: number }) {
   return useQuery({
     queryKey: ["audit-logs", params],
@@ -24,5 +31,16 @@ export function useAuditLogs(params?: { incidentId?: number; limit?: number; off
       const { data } = await api.get<AuditLogRow[]>("/api/audit-logs", { params });
       return data;
     },
+  });
+}
+
+export function useAuditLogsPaged(params: { page: number; pageSize: number; incidentId?: number }) {
+  return useQuery({
+    queryKey: ["audit-logs", "paged", params],
+    queryFn: async () => {
+      const { data } = await api.get<AuditLogsPagedResult>("/api/audit-logs", { params });
+      return data;
+    },
+    placeholderData: (prev) => prev,
   });
 }

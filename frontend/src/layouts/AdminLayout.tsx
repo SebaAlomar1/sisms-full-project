@@ -18,13 +18,26 @@ export function AdminLayout() {
       sidebarId="admin-sidebar"
       brandLabel={t("admin.brand")}
       BrandIcon={Shield}
-      navItems={[
-        { to: "/admin", icon: LayoutDashboard, label: t("admin.navAnalytics"), end: true },
-        { to: "/admin/incidents", icon: ListTodo, label: t("admin.navIncidents") },
-        { to: "/admin/audit", icon: ClipboardList, label: t("admin.navAudit") },
-        { to: "/admin/users", icon: Users, label: t("admin.navUsers") },
-        { to: "/admin/sla", icon: Settings, label: t("admin.navSla") },
-        { to: "/admin/kb/approval", icon: BookMarked, label: t("admin.navKb") },
+      navSections={[
+        {
+          title: t("dashboard.navMenu"),
+          items: [
+            { to: "/admin", icon: LayoutDashboard, label: t("admin.navAnalytics"), end: true },
+            { to: "/admin/incidents", icon: ListTodo, label: t("admin.navIncidents") },
+          ],
+        },
+        {
+          title: t("dashboard.navFeatures"),
+          items: [
+            { to: "/admin/audit", icon: ClipboardList, label: t("admin.navAudit") },
+            { to: "/admin/sla", icon: Settings, label: t("admin.navSla") },
+            { to: "/admin/kb/approval", icon: BookMarked, label: t("admin.navKb") },
+          ],
+        },
+        {
+          title: t("dashboard.navGeneral"),
+          items: [{ to: "/admin/users", icon: Users, label: t("admin.navUsers") }],
+        },
       ]}
     />
   );

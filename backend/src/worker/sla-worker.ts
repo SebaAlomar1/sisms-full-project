@@ -30,7 +30,7 @@ cron.schedule("* * * * *", () => {
   void processor.runOnce();
 });
 
-console.log("SISMS SLA worker started (escalation check every minute)");
+console.log("Balagh SLA worker started (escalation check every minute)");
 
 process.on("SIGINT", () => {
   void disconnectPrisma().then(() => process.exit(0));

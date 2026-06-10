@@ -3,7 +3,7 @@
  * Run: npx tsx scripts/seed-kb-articles.ts
  */
 import { PrismaClient } from "@prisma/client";
-import { formatKbArticleContent, KB_ARTICLES_SEED } from "../prisma/kb-articles-data.js";
+import { formatKbArticleContent, KB_ARTICLES_SEED } from "../src/domain/kb-articles-data.js";
 
 const prisma = new PrismaClient();
 
@@ -28,19 +28,17 @@ async function main() {
       continue;
     }
 
-    let category = await prisma.category.findFirst({
+    const category = await prisma.category.findFirst({
       where: { name: article.categoryName },
     });
     if (!category) {
-      category = await prisma.category.create({
-        data: { name: article.categoryName, description: article.categoryDescription },
-      });
+      throw new Error(`Category not found: ${article.categoryName}. Run prisma seed first.`);
     }
 
     await prisma.knowledgeBase.create({
       data: {
         title: article.title,
-        content: formatKbArticleContent(article.problem, article.steps),
+        content: formatKbArticleContent(article),
         categoryId: category.id,
         authorId: author.id,
         isPublished: true,

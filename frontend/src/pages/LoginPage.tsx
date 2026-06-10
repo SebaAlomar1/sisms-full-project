@@ -1,52 +1,28 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useForm } from "react-hook-form";
 import axios from "axios";
-import type { TFunction } from "i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { motion, useReducedMotion } from "framer-motion";
+import { LockKeyhole, UserRound } from "lucide-react";
 import { api } from "../api/axios";
+import { AuthScreenShell } from "../components/auth/AuthScreenShell";
+import { PublicIconField } from "../components/public/PublicUi";
+import { signOut } from "../api/authSession";
 import { useAppDispatch, useAppSelector } from "../hooks/useAppSelector";
-import { logout, setCredentials } from "../store/authSlice";
+import { setCredentials } from "../store/authSlice";
 import type { AuthUser } from "../types/auth";
 import { homePathForRole } from "../utils/authPaths";
-import { Input } from "../components/ui/Input";
-import { Label } from "../components/ui/Label";
-import {
-  alertWarning,
-  btnLink,
-  btnSecondary,
-  loginCard,
-  loginDemoBox,
-  loginLogoWrap,
-  loginPageShell,
-  loginSubmitBtn,
-  loginSubtitle,
-  loginTitle,
-  mutedText,
-  textError,
-} from "../theme/classes";
-import { fadeUp } from "../theme/motion";
 
-type Form = { email: string; password: string };
+type Form = { loginIdentifier: string; password: string };
 
-const DEMO_PASSWORD = "Password123!";
-
-const DEMO_ACCOUNTS: { email: string; roleKey: string }[] = [
-  { email: "admin@sisms.local", roleKey: "admin.usersRole_ADMIN" },
-  { email: "tech-it@sisms.local", roleKey: "admin.usersRole_TECHNICIAN" },
-  { email: "employee@sisms.local", roleKey: "admin.usersRole_EMPLOYEE" },
-];
-
-function formatLoginError(e: unknown, t: TFunction): string {
+function formatLoginError(e: unknown, t: (key: string, options?: Record<string, unknown>) => string): string {
   if (axios.isAxiosError(e)) {
-    if (e.code === "ERR_NETWORK" || e.message === "Network Error") {
-      return t("errors.network");
-    }
+    if (e.code === "ERR_NETWORK" || e.message === "Network Error") return t("errors.network");
     const body = e.response?.data as { error?: { message?: string; details?: unknown } } | undefined;
     if (body?.error?.message === "Validation failed" && body.error.details) {
       return t("errors.validation", { details: JSON.stringify(body.error.details) });
     }
+    if (e.response?.status === 401) return t("auth.invalidCredentials");
     return body?.error?.message ?? e.message ?? t("errors.requestFailed");
   }
   if (e instanceof Error) return e.message;
@@ -59,135 +35,138 @@ export function LoginPage() {
   const location = useLocation();
   const dispatch = useAppDispatch();
   const sessionUser = useAppSelector((s) => s.auth.user);
-  const sessionToken = useAppSelector((s) => s.auth.token);
-  const reduceMotion = useReducedMotion();
+  const sessionStatus = useAppSelector((s) => s.auth.status);
   const [error, setError] = useState<string | null>(null);
-  const { register, handleSubmit, setValue, formState } = useForm<Form>({
-    defaultValues: { email: "", password: DEMO_PASSWORD },
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const loginInFlightRef = useRef(false);
+  const { register, getValues, trigger } = useForm<Form>({
+    defaultValues: { loginIdentifier: "", password: "" },
   });
 
-  const onSubmit = handleSubmit(async (values) => {
-    setError(null);
-    try {
-      const { data } = await api.post<{ token: string; user: AuthUser }>("/api/auth/login", {
-        email: values.email.trim(),
-        password: values.password,
-      });
-      dispatch(setCredentials({ token: data.token, user: data.user }));
+  const resolvePostLoginPath = useCallback(
+    (role: AuthUser["role"]) => {
       const from = (location.state as { from?: string } | null)?.from;
       const safeFrom = from && from.startsWith("/") && !from.startsWith("//") ? from : null;
-      const roleHome = homePathForRole(data.user.role);
-      const target =
-        safeFrom && safeFrom !== "/login" && safeFrom !== "/register" ? safeFrom : roleHome;
-      navigate(target, { replace: true });
+      const roleHome = homePathForRole(role);
+      return safeFrom && safeFrom !== "/login" && safeFrom !== "/register" ? safeFrom : roleHome;
+    },
+    [location.state]
+  );
+
+  const runLogin = useCallback(async () => {
+    if (loginInFlightRef.current || isSubmitting) return;
+    const valid = await trigger();
+    if (!valid) return;
+
+    const values = getValues();
+    loginInFlightRef.current = true;
+    setIsSubmitting(true);
+    setError(null);
+    setSuccessMessage(null);
+
+    try {
+      const { data } = await api.post<{ user: AuthUser }>(
+        "/api/auth/login",
+        { email: values.loginIdentifier.trim(), password: values.password },
+        { headers: { Accept: "application/json", "Content-Type": "application/json" } }
+      );
+      dispatch(setCredentials({ user: data.user }));
+      setSuccessMessage(t("auth.loginSuccess"));
+      const target = resolvePostLoginPath(data.user.role);
+      window.setTimeout(() => {
+        navigate(target, { replace: true });
+        loginInFlightRef.current = false;
+        setIsSubmitting(false);
+      }, 400);
     } catch (e) {
       setError(formatLoginError(e, t));
+      loginInFlightRef.current = false;
+      setIsSubmitting(false);
     }
-  });
+  }, [dispatch, getValues, isSubmitting, navigate, resolvePostLoginPath, t, trigger]);
 
-  const fillDemo = (email: string) => {
-    setValue("email", email, { shouldValidate: true });
-    setValue("password", DEMO_PASSWORD);
-    setError(null);
-  };
+  useEffect(() => {
+    if (sessionStatus === "unknown") return;
+    if (!sessionUser?.role) return;
+    if (loginInFlightRef.current || isSubmitting) return;
+    navigate(resolvePostLoginPath(sessionUser.role), { replace: true });
+  }, [sessionStatus, sessionUser?.role, isSubmitting, navigate, resolvePostLoginPath]);
+
+  const emailReg = register("loginIdentifier", { required: true });
+  const passwordReg = register("password", { required: true });
 
   return (
-    <div className={loginPageShell}>
-      <motion.div
-        className={`${loginCard} w-full`}
-        initial={reduceMotion ? false : "hidden"}
-        animate={reduceMotion ? false : "visible"}
-        variants={reduceMotion ? undefined : fadeUp}
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      >
-        <div className={loginLogoWrap} aria-hidden>
-          S
-        </div>
-        <h1 className={loginTitle}>{t("auth.loginTitle")}</h1>
-        <p className={loginSubtitle}>{t("home.subtitle")}</p>
-
-        {sessionToken && sessionUser ? (
-          <div className={`mt-6 ${alertWarning}`}>
-            <p className="text-sm">
-              {t("auth.currentSession", {
-                email: sessionUser.email,
-                role: t(`admin.usersRole_${sessionUser.role}`),
-              })}
-            </p>
-            <button
-              type="button"
-              className={`${btnSecondary} mt-3 w-full justify-center`}
-              onClick={() => dispatch(logout())}
-            >
-              {t("auth.logoutToSwitch")}
-            </button>
-          </div>
-        ) : null}
-
-        <div className={loginDemoBox}>
-          <p className="text-sm font-semibold text-text-main">{t("auth.demoAccountsTitle")}</p>
-          <p className={`mt-1 ${mutedText}`}>{t("auth.demoPassword", { password: DEMO_PASSWORD })}</p>
-          <ul className="mt-3 space-y-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <li key={acc.email}>
-                <button
-                  type="button"
-                  className={`${btnLink} w-full rounded-lg px-2 py-1.5 text-start hover:bg-primary-soft`}
-                  onClick={() => fillDemo(acc.email)}
-                >
-                  <span className="font-medium">{acc.email}</span>
-                  <span className="ms-1 text-text-muted">({t(acc.roleKey)})</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <form className="mt-8 space-y-4" onSubmit={onSubmit}>
-          <div>
-            <Label htmlFor="email">{t("auth.email")}</Label>
-            <Input
-              id="email"
-              type="email"
-              autoComplete="email"
-              className="mt-1.5"
-              {...register("email", { required: true })}
-            />
-          </div>
-          <div>
-            <Label htmlFor="password">{t("auth.password")}</Label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-              className="mt-1.5"
-              {...register("password", { required: true })}
-            />
-          </div>
-          {error ? <p className={textError}>{error}</p> : null}
-          <button type="submit" className={loginSubmitBtn} disabled={formState.isSubmitting}>
-            {formState.isSubmitting ? t("auth.signingIn") : t("auth.signIn")}
+    <AuthScreenShell ariaBusy={isSubmitting} title={t("auth.loginTitle")} variant="login">
+      {sessionStatus === "authenticated" && sessionUser ? (
+        <div className="portal-alert portal-alert--warning">
+          <p>
+            {t("auth.currentSession", {
+              email: sessionUser.email,
+              role: t(`admin.usersRole_${sessionUser.role}`),
+            })}
+          </p>
+          <button
+            type="button"
+            className="portal-alert__action"
+            onClick={() => void signOut(dispatch)}
+          >
+            {t("auth.logoutToSwitch")}
           </button>
-        </form>
+        </div>
+      ) : null}
 
-        <p className={`mt-6 text-center text-sm ${mutedText}`}>
-          {t("auth.needAccount")}{" "}
-          <Link className={btnLink} to="/register">
-            {t("auth.registerEmployee")}
-          </Link>
-        </p>
-        <p className={`mt-3 text-center text-sm ${mutedText}`}>
-          {t("auth.visitorKb")}{" "}
-          <Link className={btnLink} to="/kb">
-            {t("auth.kbLink")}
-          </Link>
-        </p>
-        <p className={`mt-6 text-center text-sm ${mutedText}`}>
-          <Link className="font-medium text-text-secondary transition-colors hover:text-primary" to="/">
-            {t("auth.backHome")}
-          </Link>
-        </p>
-      </motion.div>
-    </div>
+      <div
+        role="form"
+        aria-label={t("auth.loginTitle")}
+        className="portal-auth-form"
+        onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            void runLogin();
+          }
+        }}
+      >
+        <PublicIconField
+          id="login-identifier"
+          type="text"
+          inputMode="email"
+          autoComplete="username"
+          icon={UserRound}
+          label={t("auth.email")}
+          placeholder={t("auth.emailPlaceholder")}
+          name={emailReg.name}
+          ref={emailReg.ref}
+          onBlur={emailReg.onBlur}
+          onChange={emailReg.onChange}
+        />
+        <PublicIconField
+          id="password"
+          type="password"
+          autoComplete="current-password"
+          icon={LockKeyhole}
+          label={t("auth.password")}
+          placeholder={t("auth.passwordPlaceholder")}
+          name={passwordReg.name}
+          ref={passwordReg.ref}
+          onBlur={passwordReg.onBlur}
+          onChange={passwordReg.onChange}
+        />
+
+        {error ? <p className="portal-alert portal-alert--error">{error}</p> : null}
+        {successMessage ? <p className="portal-alert portal-alert--success">{successMessage}</p> : null}
+
+        <button type="button" className="portal-auth-submit" disabled={isSubmitting} onClick={() => void runLogin()}>
+          {isSubmitting ? t("auth.signingIn") : t("auth.signIn")}
+        </button>
+      </div>
+
+      <p className="portal-auth-footer">
+        {t("auth.needAccount")}{" "}
+        <Link className="portal-auth-link" to="/register">
+          {t("auth.registerEmployee")}
+        </Link>
+      </p>
+    </AuthScreenShell>
   );
 }

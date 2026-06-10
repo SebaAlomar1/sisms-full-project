@@ -1,43 +1,40 @@
 import { useRef, useState, type ChangeEvent } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ImagePlus, Send, X } from "lucide-react";
 import { useCreateIncident } from "../../api/hooks/useIncidents";
-import { departmentLabel, useServiceDepartments } from "../../api/hooks/useDepartments";
 import { uploadIncidentAttachment } from "../../api/hooks/useAttachments";
-import { Button } from "../../components/ui/Button";
+import { Button, MapBlock } from "../../components/ui";
 import { Input } from "../../components/ui/Input";
 import { Label } from "../../components/ui/Label";
 import { formatApiError } from "../../utils/formatApiError";
 import { isImageFile } from "../../utils/attachmentUrl";
+import { PageHeader } from "../../components/layout/PageHeader";
 import {
   btnGhost,
   btnLink,
   mutedText,
-  pageLead,
-  pageTitle,
-  select,
   textError,
   textarea,
 } from "../../theme/classes";
 
-type Form = { title: string; description: string; location: string; serviceDepartmentId: string };
+type Form = { title: string; description: string; location: string };
 
 export function ReportIncidentPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const create = useCreateIncident();
-  const departments = useServiceDepartments();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const { register, handleSubmit, formState } = useForm<Form>({
-    defaultValues: { title: "", description: "", location: "", serviceDepartmentId: "" },
+  const { register, handleSubmit, formState, control } = useForm<Form>({
+    defaultValues: { title: "", description: "", location: "" },
   });
+  const locationValue = useWatch({ control, name: "location" }) ?? "";
 
   const clearImage = () => {
     setImageFile(null);
@@ -68,11 +65,6 @@ export function ReportIncidentPage() {
 
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError(null);
-    const deptId = Number.parseInt(values.serviceDepartmentId, 10);
-    if (!Number.isFinite(deptId) || deptId < 1) {
-      setSubmitError(t("report.departmentRequired"));
-      return;
-    }
     if (imageFile && !isImageFile(imageFile)) {
       setImageError(t("report.imageInvalid"));
       return;
@@ -82,7 +74,6 @@ export function ReportIncidentPage() {
         title: values.title,
         description: values.description,
         location: values.location,
-        serviceDepartmentId: deptId,
       })) as {
         incident?: { id?: number };
       };
@@ -101,37 +92,21 @@ export function ReportIncidentPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <div>
-        <h1 className={pageTitle}>{t("report.title")}</h1>
-        <p className={pageLead}>{t("report.lead")}</p>
-      </div>
+      <PageHeader title={t("report.title")} lead={t("report.lead")} revealTitle={false} />
       <form className="space-y-4" onSubmit={onSubmit}>
-        <div>
-          <Label htmlFor="serviceDepartmentId">{t("report.department")}</Label>
-          <p className={`mb-2 text-xs ${mutedText}`}>{t("report.departmentHint")}</p>
-          {departments.isLoading ? <p className={mutedText}>{t("report.departmentsLoading")}</p> : null}
-          {departments.isError ? <p className={textError}>{t("report.departmentsError")}</p> : null}
-          <select
-            id="serviceDepartmentId"
-            className={select}
-            {...register("serviceDepartmentId", { required: true })}
-            disabled={busy || !departments.data?.length}
-          >
-            <option value="">{t("report.departmentSelect")}</option>
-            {(departments.data ?? []).map((d) => (
-              <option key={d.id} value={String(d.id)}>
-                {departmentLabel(d, i18n.language)}
-              </option>
-            ))}
-          </select>
-        </div>
         <div>
           <Label htmlFor="title">{t("report.titleField")}</Label>
           <Input id="title" {...register("title", { required: true })} />
         </div>
         <div>
           <Label htmlFor="location">{t("report.location")}</Label>
+          <p className={`mb-2 text-xs ${mutedText}`}>{t("report.locationHint")}</p>
           <Input id="location" {...register("location", { required: true })} />
+          {locationValue.trim() ? (
+            <div className="mt-3">
+              <MapBlock location={locationValue} title={t("report.locationPreview")} />
+            </div>
+          ) : null}
         </div>
         <div>
           <Label htmlFor="description">{t("report.description")}</Label>
@@ -194,6 +169,7 @@ export function ReportIncidentPage() {
             </p>
           ) : null}
         </div>
+        <p className={`text-xs ${mutedText}`}>{t("report.routingNote")}</p>
         {submitError ? <p className={textError}>{submitError}</p> : null}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" disabled={busy} className="inline-flex items-center gap-2">

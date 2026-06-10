@@ -12,17 +12,26 @@ import { AttachmentService } from "../services/attachment.service.js";
 import { UserService } from "../services/user.service.js";
 import { AppError } from "../errors/AppError.js";
 
+// Citizens only provide the report content + location. The employee/approver
+// is the one who chooses the appropriate agency at approval time.
 const createIncidentSchema = z.object({
   title: z.string().min(1),
   description: z.string().min(1),
   location: z.string().min(1),
-  serviceDepartmentId: z.coerce.number().int().positive(),
 });
 
 const listQuerySchema = z.object({
   status: z.nativeEnum(IncidentStatus).optional(),
   priority: z.nativeEnum(IncidentPriority).optional(),
   categoryId: z.coerce.number().int().optional(),
+  search: z.string().trim().min(1).optional(),
+  sort: z.enum(["newest", "oldest", "priority"]).optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
+});
+
+const recentQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).default(8),
 });
 
 const statusSchema = z.object({
@@ -32,6 +41,12 @@ const statusSchema = z.object({
 
 const assignSchema = z.object({
   technicianId: z.string().uuid(),
+});
+
+// The approver must explicitly pick the responsible agency. There is no
+// citizen-supplied default to fall back to anymore.
+const approveSchema = z.object({
+  serviceDepartmentId: z.coerce.number().int().positive(),
 });
 
 const commentSchema = z.object({
@@ -73,11 +88,38 @@ export function createIncidentsRouter(
     validateQuery(listQuerySchema),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const list = await incidentService.listForUser(
-          req.user!.sub,
-          req.user!.role,
-          req.validatedQuery as z.infer<typeof listQuerySchema>
-        );
+        const query = req.validatedQuery as z.infer<typeof listQuerySchema>;
+        if (query.page != null) {
+          const pageSize = query.pageSize ?? 20;
+          const paged = await incidentService.listPageForUser(req.user!.sub, req.user!.role, {
+            status: query.status,
+            priority: query.priority,
+            categoryId: query.categoryId,
+            search: query.search,
+            sort: query.sort,
+            page: query.page,
+            pageSize,
+          });
+          res.json(paged);
+          return;
+        }
+        const list = await incidentService.listForUser(req.user!.sub, req.user!.role, query);
+        res.json(list);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.get(
+    "/recent",
+    authMiddleware,
+    requireRoles("EMPLOYEE", "TECHNICIAN", "ADMIN"),
+    validateQuery(recentQuerySchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const q = req.validatedQuery as z.infer<typeof recentQuerySchema>;
+        const list = await incidentService.listRecentForUser(req.user!.sub, req.user!.role, q.limit);
         res.json(list);
       } catch (e) {
         next(e);
@@ -117,6 +159,27 @@ export function createIncidentsRouter(
           req.body.status,
           { resolutionSummary: req.body.resolutionSummary }
         );
+        res.json(updated);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  // Approver (DB: ADMIN = "موظف") approves a pending citizen report and
+  // forwards it to the responsible agency.
+  router.post(
+    "/:id/approve",
+    authMiddleware,
+    requireRoles("ADMIN"),
+    validateBody(approveSchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const id = Number(req.params.id);
+        if (Number.isNaN(id)) throw new AppError(400, "Invalid id");
+        const updated = await incidentService.approveAndForward(id, req.user!.sub, {
+          serviceDepartmentId: req.body.serviceDepartmentId,
+        });
         res.json(updated);
       } catch (e) {
         next(e);

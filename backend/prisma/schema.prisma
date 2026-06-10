@@ -25,6 +25,17 @@ enum IncidentStatus {
   NEEDS_INFO
   RESOLVED
   CLOSED
+  PENDING_ROUTING
+  WAITING_PARTS
+  WAITING_OTHER_ENTITY
+  TRANSFERRED_TO_OTHER_DEPT
+  PARTIALLY_PROCESSED
+  CANCELLED_BY_CITIZEN
+  UNPROCESSABLE
+  IN_EXECUTION
+  COMPLETED
+  DELAYED
+  CLOSED_WITHOUT_SOLUTION
 }
 
 enum NotificationType {
@@ -117,6 +128,7 @@ model Incident {
   @@index([serviceDepartmentId])
   @@index([status])
   @@index([categoryId])
+  @@index([createdAt])
   @@map("incidents")
 }
 

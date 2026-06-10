@@ -22,6 +22,7 @@ export class DashboardService {
       technicianPerformance,
       byStatus,
       trend14,
+      byDepartment,
     ] = await Promise.all([
       this.analytics.countIncidents(where),
       this.analytics.countSlaBreaches(),
@@ -29,6 +30,7 @@ export class DashboardService {
       this.analytics.technicianPerformance(),
       this.analytics.incidentsByStatus(where),
       this.analytics.incidentsCreatedPerDay(where, 14),
+      this.analytics.incidentsByServiceDepartment(where),
     ]);
     return {
       totalIncidents,
@@ -37,6 +39,7 @@ export class DashboardService {
       technicianPerformance,
       byStatus,
       trend14,
+      byDepartment,
     };
   }
 

@@ -10,6 +10,8 @@ const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   offset: z.coerce.number().int().min(0).default(0),
   incidentId: z.coerce.number().int().optional(),
+  page: z.coerce.number().int().min(1).optional(),
+  pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 export function createAuditRouter(auditService: AuditService): Router {
@@ -23,6 +25,16 @@ export function createAuditRouter(auditService: AuditService): Router {
     async (req: Request, res: Response, next: NextFunction) => {
       try {
         const q = req.validatedQuery as z.infer<typeof listQuerySchema>;
+        if (q.page != null) {
+          const pageSize = q.pageSize ?? 25;
+          const paged = await auditService.listPageForAdmin({
+            page: q.page,
+            pageSize,
+            incidentId: q.incidentId,
+          });
+          res.json(paged);
+          return;
+        }
         const rows = await auditService.listForAdmin({
           limit: q.limit,
           offset: q.offset,

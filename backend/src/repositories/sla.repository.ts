@@ -29,7 +29,11 @@ export class SlaRepository {
       where: {
         dueDate: { lt: now },
         escalationLevel: { lt: maxEscalationLevel },
-        incident: { status: { notIn: ["RESOLVED", "CLOSED"] } },
+        incident: {
+          status: {
+            notIn: ["RESOLVED", "COMPLETED", "CLOSED", "CLOSED_WITHOUT_SOLUTION", "CANCELLED_BY_CITIZEN"],
+          },
+        },
         OR: [{ lastEscalatedAt: null }, { lastEscalatedAt: { lt: cooldownCutoff } }],
       },
       include: { incident: true },
@@ -45,7 +49,11 @@ export class SlaRepository {
       where: {
         warningSentAt: null,
         dueDate: { gt: params.now, lte: warnBefore },
-        incident: { status: { notIn: ["RESOLVED", "CLOSED"] } },
+        incident: {
+          status: {
+            notIn: ["RESOLVED", "COMPLETED", "CLOSED", "CLOSED_WITHOUT_SOLUTION", "CANCELLED_BY_CITIZEN"],
+          },
+        },
       },
       include: { incident: true },
     });

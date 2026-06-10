@@ -53,6 +53,14 @@ test.describe("SISMS critical flow", () => {
     await expect(page.getByText("IN_PROGRESS")).toBeVisible();
   });
 
+  test("admin incidents list shows pagination toolbar", async ({ page }) => {
+    await login(page, ADMIN);
+    await page.goto("/admin/incidents");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByLabel(/status|الحالة/i)).toBeVisible();
+    await expect(page.getByText(/^الحالة$|^Status$/i)).toBeVisible();
+  });
+
   test("admin SLA settings save", async ({ page }) => {
     await login(page, ADMIN);
     await expect(page).toHaveURL(/\/admin/);

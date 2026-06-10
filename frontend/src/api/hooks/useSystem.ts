@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../axios";
 
-export function useNotifications() {
+export function useNotifications(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ["notifications"],
     queryFn: async () => {
       const { data } = await api.get("/api/system/notifications");
       return data;
     },
+    enabled: options?.enabled ?? true,
+    refetchInterval: 60_000,
   });
 }
 

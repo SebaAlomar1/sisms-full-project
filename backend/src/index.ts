@@ -4,6 +4,7 @@ import { Server } from "socket.io";
 import cron from "node-cron";
 import { createExpressApp } from "./app.js";
 import { buildDependencies } from "./bootstrap/container.js";
+import { ensureDemoBootstrap } from "./bootstrap/demoData.js";
 import { getEnv } from "./config/env.js";
 import { resolveCorsOrigins } from "./config/cors.js";
 import { registerSocketServer } from "./socket/socket-server.js";
@@ -43,7 +44,8 @@ function main() {
   });
 
   httpServer.listen(env.PORT, () => {
-    console.log(`SISMS API listening on port ${env.PORT}`);
+    console.log(`Balagh API listening on port ${env.PORT}`);
+    void ensureDemoBootstrap();
   });
 }
 

@@ -7,6 +7,15 @@ export type TechnicianPerfRow = {
   resolved: number;
 };
 
+export type DepartmentCountRow = {
+  departmentId: number | null;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  sortOrder: number;
+  count: number;
+};
+
 export type AdminDashboardPayload = {
   totalIncidents: number;
   slaBreaches: number;
@@ -14,6 +23,7 @@ export type AdminDashboardPayload = {
   technicianPerformance: TechnicianPerfRow[];
   byStatus: StatusCountRow[];
   trend14: DayCountRow[];
+  byDepartment: DepartmentCountRow[];
 };
 
 export type RoleDashboardSummary = {
