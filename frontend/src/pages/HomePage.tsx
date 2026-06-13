@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAppSelector } from "../hooks/useAppSelector";
-import { homePathForRole } from "../utils/authPaths";
+import { homePathForUser } from "../utils/authPaths";
 import { PortalHeroIllustration } from "../components/illustrations/PortalIllustration";
 
 type HeroButton = {
@@ -27,7 +27,7 @@ type HeroButton = {
 export function HomePage() {
   const { t } = useTranslation();
   const user = useAppSelector((s) => s.auth.user);
-  const dashboardHref = user?.role ? homePathForRole(user.role) : "/login";
+  const dashboardHref = user ? homePathForUser(user) : "/login";
 
   const heroButtons: HeroButton[] = user
     ? [

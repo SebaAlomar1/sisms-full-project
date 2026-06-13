@@ -34,9 +34,12 @@ export function DepartmentPerformanceChart({ rows }: { rows: DepartmentCountRow[
         .map((r, index) => ({
           ...r,
           index,
-          label: departmentLabel(r, i18n.language),
+          label:
+            r.code === "UNASSIGNED"
+              ? t("analytics.unassignedDepartment")
+              : departmentLabel(r, i18n.language),
         })),
-    [rows, i18n.language]
+    [rows, i18n.language, t]
   );
 
   const total = useMemo(() => data.reduce((s, r) => s + r.count, 0), [data]);
@@ -65,7 +68,7 @@ export function DepartmentPerformanceChart({ rows }: { rows: DepartmentCountRow[
         ) : null
       }
     >
-      <div style={{ height: Math.max(CHART_LAYOUT.height, data.length * 36) }} className="w-full min-h-[260px]">
+      <div style={{ height: Math.max(CHART_LAYOUT.height, data.length * 36) }} className="w-full min-h-[260px]" key={`dept-${i18n.language}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={data}

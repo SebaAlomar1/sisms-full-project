@@ -11,6 +11,7 @@ import { CommentService } from "../services/comment.service.js";
 import { AttachmentService } from "../services/attachment.service.js";
 import { UserService } from "../services/user.service.js";
 import { AppError } from "../errors/AppError.js";
+import { getEnv } from "../config/env.js";
 
 // Citizens only provide the report content + location. The employee/approver
 // is the one who chooses the appropriate agency at approval time.
@@ -18,6 +19,7 @@ const createIncidentSchema = z.object({
   title: z.string().min(1),
   description: z.string().min(1),
   location: z.string().min(1),
+  cityId: z.coerce.number().int().positive(),
 });
 
 const listQuerySchema = z.object({
@@ -26,12 +28,14 @@ const listQuerySchema = z.object({
   categoryId: z.coerce.number().int().optional(),
   search: z.string().trim().min(1).optional(),
   sort: z.enum(["newest", "oldest", "priority"]).optional(),
+  cityId: z.coerce.number().int().positive().optional(),
   page: z.coerce.number().int().min(1).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });
 
 const recentQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(8),
+  cityId: z.coerce.number().int().positive().optional(),
 });
 
 const statusSchema = z.object({
@@ -49,13 +53,21 @@ const approveSchema = z.object({
   serviceDepartmentId: z.coerce.number().int().positive(),
 });
 
+const cancelSchema = z.object({
+  cancelReason: z.string().trim().min(3).max(500).optional(),
+});
+
+const prioritySchema = z.object({
+  priority: z.nativeEnum(IncidentPriority),
+});
+
 const commentSchema = z.object({
   text: z.string().min(1),
 });
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 25 * 1024 * 1024 },
+  limits: { fileSize: getEnv().UPLOAD_MAX_BYTES },
 });
 
 export function createIncidentsRouter(
@@ -97,6 +109,7 @@ export function createIncidentsRouter(
             categoryId: query.categoryId,
             search: query.search,
             sort: query.sort,
+            cityId: query.cityId,
             page: query.page,
             pageSize,
           });
@@ -119,7 +132,12 @@ export function createIncidentsRouter(
     async (req: Request, res: Response, next: NextFunction) => {
       try {
         const q = req.validatedQuery as z.infer<typeof recentQuerySchema>;
-        const list = await incidentService.listRecentForUser(req.user!.sub, req.user!.role, q.limit);
+        const list = await incidentService.listRecentForUser(
+          req.user!.sub,
+          req.user!.role,
+          q.limit,
+          q.cityId
+        );
         res.json(list);
       } catch (e) {
         next(e);
@@ -136,6 +154,27 @@ export function createIncidentsRouter(
         const id = Number(req.params.id);
         if (Number.isNaN(id)) throw new Error("Invalid id");
         const detail = await incidentService.getDetailForUser(id, req.user!.sub, req.user!.role);
+        res.json(detail);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.post(
+    "/:id/cancel",
+    authMiddleware,
+    requireRoles("EMPLOYEE"),
+    validateBody(cancelSchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const id = Number(req.params.id);
+        if (Number.isNaN(id)) throw new Error("Invalid id");
+        const detail = await incidentService.cancelByCitizen(
+          id,
+          req.user!.sub,
+          req.body.cancelReason
+        );
         res.json(detail);
       } catch (e) {
         next(e);
@@ -180,6 +219,28 @@ export function createIncidentsRouter(
         const updated = await incidentService.approveAndForward(id, req.user!.sub, {
           serviceDepartmentId: req.body.serviceDepartmentId,
         });
+        res.json(updated);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.patch(
+    "/:id/priority",
+    authMiddleware,
+    requireRoles("ADMIN", "EMPLOYEE"),
+    validateBody(prioritySchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const id = Number(req.params.id);
+        if (Number.isNaN(id)) throw new AppError(400, "Invalid id");
+        const updated = await incidentService.updatePriority(
+          id,
+          req.user!.sub,
+          req.user!.role,
+          req.body.priority
+        );
         res.json(updated);
       } catch (e) {
         next(e);
@@ -265,6 +326,28 @@ export function createIncidentsRouter(
         if (Number.isNaN(id)) throw new AppError(400, "Invalid id");
         const row = await attachmentService.add(id, req.user!.sub, req.user!.role, req.file);
         res.status(201).json(row);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.get(
+    "/:incidentId/attachments/:attachmentId/file",
+    authMiddleware,
+    requireRoles("EMPLOYEE", "TECHNICIAN", "ADMIN"),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const attachmentId = Number(req.params.attachmentId);
+        if (Number.isNaN(attachmentId)) throw new AppError(400, "Invalid attachment id");
+        const file = await attachmentService.download(
+          attachmentId,
+          req.user!.sub,
+          req.user!.role
+        );
+        res.setHeader("Content-Type", file.mime);
+        res.setHeader("Cache-Control", "private, max-age=3600");
+        res.send(file.buffer);
       } catch (e) {
         next(e);
       }

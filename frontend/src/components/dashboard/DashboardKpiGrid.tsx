@@ -12,7 +12,7 @@ import { formatApiError } from "../../utils/formatApiError";
 export type DashboardKpiData = {
   totalIncidents: number;
   slaBreaches?: number;
-  averageResolutionHours?: number | null;
+  averageResolutionDays?: number | null;
   byStatus?: StatusCountRow[];
 };
 

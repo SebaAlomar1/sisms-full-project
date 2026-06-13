@@ -18,6 +18,7 @@ import { RealtimeShell } from "../realtime/RealtimeLayouts";
 import { PageTransition } from "../motion/PageTransition";
 import { DashboardTopBar } from "../dashboard/DashboardTopBar";
 import { SidebarItem } from "../dashboard/SidebarItem";
+import { useCityScopeSync } from "../../hooks/useCityScopeSync";
 
 export type DashboardNavItem = {
   to: string;
@@ -63,6 +64,8 @@ export function DashboardLayout({
   const sidebarShellClass = isArabic ? "dashboard-shell--sidebar-end" : "dashboard-shell--sidebar-start";
   const showSidebarLabels = isMobile ? mobileOpen : !collapsed;
   const iconOnlySidebar = !showSidebarLabels;
+
+  useCityScopeSync();
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");

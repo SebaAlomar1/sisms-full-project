@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useAppSelector } from "./useAppSelector";
+import { adminZoneForUser } from "../utils/authPaths";
 import { useSocket } from "../socket/SocketProvider";
 import { playNotificationSound } from "../utils/notificationSound";
 
@@ -25,6 +27,8 @@ function shouldPlaySound(payload?: NotificationPayload): boolean {
 export function useRealtimeAlerts(enabled = true) {
   const { socket, connected } = useSocket();
   const qc = useQueryClient();
+  const user = useAppSelector((s) => s.auth.user);
+  const isSystemAdmin = user ? adminZoneForUser(user) === "system" : false;
   const [toasts, setToasts] = useState<ToastAlert[]>([]);
 
   const dismissToast = (id: string) => {
@@ -34,11 +38,18 @@ export function useRealtimeAlerts(enabled = true) {
   useEffect(() => {
     if (!enabled || !socket || !connected) return;
 
-    const invalidateAll = () => {
+    const invalidateDashboard = () => {
       void qc.invalidateQueries({ queryKey: ["notifications"] });
+      void qc.invalidateQueries({ queryKey: ["cities"] });
       void qc.invalidateQueries({ queryKey: ["incidents"] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
       void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      void qc.invalidateQueries({ queryKey: ["slaPolicy"] });
+      void qc.invalidateQueries({ queryKey: ["slaStats"] });
+    };
+
+    const invalidateCityRequests = () => {
+      void qc.invalidateQueries({ queryKey: ["cityRequests"] });
     };
 
     const pushToast = (payload: NotificationPayload) => {
@@ -53,29 +64,48 @@ export function useRealtimeAlerts(enabled = true) {
     };
 
     const onNotification = (payload: NotificationPayload) => {
-      invalidateAll();
+      invalidateDashboard();
       if (shouldPlaySound(payload)) playNotificationSound();
       pushToast(payload);
     };
 
     const onIncidentCreated = () => {
-      invalidateAll();
+      invalidateDashboard();
     };
 
     const onIncidentUpdated = () => {
-      invalidateAll();
+      invalidateDashboard();
+    };
+
+    const onCityRequest = () => {
+      invalidateCityRequests();
+      playNotificationSound();
+    };
+
+    const onCitiesUpdated = () => {
+      void qc.invalidateQueries({ queryKey: ["cities"] });
+      if (isSystemAdmin) invalidateCityRequests();
     };
 
     socket.on("notification:new", onNotification);
     socket.on("incident:created", onIncidentCreated);
     socket.on("incident:updated", onIncidentUpdated);
+    socket.on("cities:updated", onCitiesUpdated);
+
+    if (isSystemAdmin) {
+      socket.on("city-request:new", onCityRequest);
+      socket.on("city-request:resolved", onCityRequest);
+    }
 
     return () => {
       socket.off("notification:new", onNotification);
       socket.off("incident:created", onIncidentCreated);
       socket.off("incident:updated", onIncidentUpdated);
+      socket.off("cities:updated", onCitiesUpdated);
+      socket.off("city-request:new", onCityRequest);
+      socket.off("city-request:resolved", onCityRequest);
     };
-  }, [socket, connected, enabled, qc]);
+  }, [socket, connected, enabled, isSystemAdmin, qc]);
 
   return { toasts, dismissToast };
 }

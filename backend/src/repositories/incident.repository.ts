@@ -8,6 +8,7 @@ export interface IncidentListFilters {
   categoryId?: number;
   search?: string;
   sort?: "newest" | "oldest" | "priority";
+  cityId?: number;
 }
 
 export interface IncidentListPageParams extends IncidentListFilters {
@@ -49,6 +50,7 @@ function mergeWhere(
   const searchWhere = buildSearchWhere(filters.search);
   return {
     ...base,
+    ...(filters.cityId != null ? { cityId: filters.cityId } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.priority ? { priority: filters.priority } : {}),
     ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
@@ -166,7 +168,7 @@ export class IncidentRepository {
   }
 
   /** Lightweight recent list for dashboard widgets (role-scoped, newest first). */
-  async listRecentForUser(userId: string, role: Role, limit: number) {
+  async listRecentForUser(userId: string, role: Role, limit: number, cityId?: number) {
     const base: Prisma.IncidentWhereInput =
       role === "ADMIN"
         ? adminIncidentWhere()
@@ -174,7 +176,10 @@ export class IncidentRepository {
           ? technicianIncidentWhere(userId)
           : { creatorId: userId };
     return prisma.incident.findMany({
-      where: base,
+      where: {
+        ...base,
+        ...(cityId != null ? { cityId } : {}),
+      },
       orderBy: { createdAt: "desc" },
       take: limit,
       include: listInclude,

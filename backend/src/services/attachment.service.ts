@@ -47,6 +47,16 @@ export class AttachmentService {
     return this.attachments.listByIncident(incidentId);
   }
 
+  async download(attachmentId: number, userId: string, role: Role) {
+    const row = await this.attachments.findById(attachmentId);
+    if (!row) throw new AppError(404, "Attachment not found");
+    const incident = await this.incidents.findById(row.incidentId);
+    if (!incident) throw new AppError(404, "Incident not found");
+    this.assertAccess(incident, userId, role);
+    const file = await this.storage.read(row.filePath);
+    return { buffer: file.buffer, mime: row.fileType, filePath: row.filePath };
+  }
+
   private assertAccess(
     incident: { creatorId: string; technicianId: string | null },
     userId: string,

@@ -22,19 +22,16 @@ export class SlaRepository {
    * Open incidents whose SLA due date is in the past, escalation ladder not exhausted,
    * and cooldown since last escalation has passed (or never escalated).
    */
-  async findEligibleForEscalation(params: { now: Date; maxEscalationLevel: number; cooldownMs: number }) {
-    const { now, maxEscalationLevel, cooldownMs } = params;
-    const cooldownCutoff = new Date(now.getTime() - cooldownMs);
+  async findEligibleForEscalation(params: { now: Date }) {
+    const { now } = params;
     return prisma.slaManagement.findMany({
       where: {
         dueDate: { lt: now },
-        escalationLevel: { lt: maxEscalationLevel },
         incident: {
           status: {
             notIn: ["RESOLVED", "COMPLETED", "CLOSED", "CLOSED_WITHOUT_SOLUTION", "CANCELLED_BY_CITIZEN"],
           },
         },
-        OR: [{ lastEscalatedAt: null }, { lastEscalatedAt: { lt: cooldownCutoff } }],
       },
       include: { incident: true },
     });

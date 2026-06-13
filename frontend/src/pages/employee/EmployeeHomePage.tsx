@@ -3,7 +3,9 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, BookOpen, ClipboardPlus, Clock, LayoutDashboard } from "lucide-react";
 import { useIncidentsRecent } from "../../api/hooks/useIncidents";
+import { cityLabel, useCities } from "../../api/hooks/useCities";
 import { useDashboardSummary } from "../../api/hooks/useSystem";
+import { CityResolutionStatsPanel } from "../../components/dashboard/CityResolutionStatsPanel";
 import { DashboardCharts } from "../../components/analytics";
 import { DashboardKpiGrid } from "../../components/dashboard/DashboardKpiGrid";
 import { DashboardPageMotion, DashboardSectionMotion } from "../../components/dashboard/DashboardPageMotion";
@@ -35,11 +37,15 @@ type IncidentRow = {
 };
 
 export function EmployeeHomePage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const user = useAppSelector((s) => s.auth.user);
-  const summary = useDashboardSummary();
+  const cityId = useAppSelector((s) => s.city.selectedCityId);
+  const citiesQuery = useCities();
+  const selectedCity = citiesQuery.data?.find((c) => c.id === cityId);
+  const cityName = selectedCity ? cityLabel(selectedCity, i18n.language) : "";
+  const summary = useDashboardSummary(cityId);
   const s = summary.data as RoleDashboardSummary | undefined;
-  const incidents = useIncidentsRecent<IncidentRow>(6);
+  const incidents = useIncidentsRecent<IncidentRow>(6, cityId);
   const rows = useMemo(() => incidents.data ?? [], [incidents.data]);
   const stats = useMemo(() => {
     const closedStatuses = new Set([
@@ -62,22 +68,26 @@ export function EmployeeHomePage() {
   return (
     <DashboardPageMotion className={dashboardPageShell}>
       <PageHeader
-        title={t("employee.homeTitle")}
-        lead={t("employee.homeLead", { role: t(`roles.${user?.role ?? "EMPLOYEE"}`) })}
+        title={t("user.homeTitle")}
+        lead={
+          cityName
+            ? t("city.dashboardFor", { city: cityName })
+            : t("user.homeLead", { role: t(`roles.${user?.role ?? "EMPLOYEE"}`) })
+        }
         actions={
           <>
-            <Link to="/employee/report" className={`${btnPrimary} gap-3`}>
+            <Link to="/user/report" className={`${btnPrimary} gap-3`}>
               <ClipboardPlus className={dashIconSm} aria-hidden />
-              {t("employee.reportIssue")}
+              {t("user.reportIssue")}
               <ArrowRight className={`${dashIconSm} opacity-80 rtl:rotate-180`} aria-hidden />
             </Link>
-            <Link to="/employee/incidents" className={`${btnSecondary} gap-3`}>
+            <Link to="/user/incidents" className={`${btnSecondary} gap-3`}>
               <LayoutDashboard className={dashIconSm} aria-hidden />
-              {t("employee.myIncidents")}
+              {t("user.myIncidents")}
             </Link>
-            <Link to="/employee/knowledge" className={`${btnSecondary} gap-3`}>
+            <Link to="/user/knowledge" className={`${btnSecondary} gap-3`}>
               <BookOpen className={dashIconSm} aria-hidden />
-              {t("employee.knowledgeBase")}
+              {t("user.knowledgeBase")}
             </Link>
           </>
         }
@@ -91,19 +101,19 @@ export function EmployeeHomePage() {
         <div className={dashboardMiniStatGrid}>
           <article className={dashboardMiniStatCard}>
             <p className={dashboardMetricLabel}>
-              {t("employee.myReportsCount")}
+              {t("user.myReportsCount")}
             </p>
             <p className={dashboardMetricValue}>{stats.total}</p>
           </article>
           <article className={`${dashboardMiniStatCard} border-primary/40 bg-primary-soft/40`}>
             <p className={dashboardMetricLabel}>
-              {t("employee.openReportsCount")}
+              {t("user.openReportsCount")}
             </p>
             <p className={`${dashboardMetricValue} text-primary`}>{stats.open}</p>
           </article>
           <article className={`${dashboardMiniStatCard} border-success/35 bg-success/10`}>
             <p className={dashboardMetricLabel}>
-              {t("employee.closedReportsCount")}
+              {t("user.closedReportsCount")}
             </p>
             <p className={`${dashboardMetricValue} text-success`}>{stats.closed}</p>
           </article>
@@ -111,31 +121,36 @@ export function EmployeeHomePage() {
       </DashboardSectionMotion>
 
       <DashboardSectionMotion>
-        <section className={cardPadding}>
+        <section className={cardPadding} aria-label={t("user.recentTimeline")}>
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <h2 className={dashboardSectionTitle}>{t("employee.recentTimeline")}</h2>
-            <Link to="/employee/report" className={`${btnPrimary} gap-3 text-sm`}>
+            <h2 className={dashboardSectionTitle}>{t("user.recentTimeline")}</h2>
+            <Link to="/user/report" className={`${btnPrimary} gap-3 text-sm`}>
               <ClipboardPlus className={dashIconSm} aria-hidden />
-              {t("employee.reportIssue")}
+              {t("user.reportIssue")}
             </Link>
           </div>
           <div className="mt-5 space-y-3">
+            {incidents.isLoading ? (
+              <p className={`text-sm ${mutedText}`}>{t("user.recentLoading")}</p>
+            ) : null}
             {rows.slice(0, 6).map((r) => (
-              <Link key={r.id} to={`/employee/incidents/${r.id}`} className={dashboardQueueRow}>
+              <Link key={r.id} to={`/user/incidents/${r.id}`} className={dashboardQueueRow}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="min-w-0 text-base font-medium text-text-main">
                     {r.title}
                   </span>
                   <StatusBadge status={r.status} />
                 </div>
-                <p className={`mt-2 text-sm ${mutedText}`}>{new Date(r.createdAt).toLocaleString()}</p>
+                <p className={`mt-2 text-sm ${mutedText}`}>
+                  {new Date(r.createdAt).toLocaleString(i18n.language.startsWith("ar") ? "ar-SY" : i18n.language)}
+                </p>
               </Link>
             ))}
             {!incidents.isLoading && rows.length === 0 ? (
               <div className="employee-recent-empty" role="status">
                 <div className="employee-recent-empty__content">
                   <Clock className="employee-recent-empty__icon" aria-hidden />
-                  <p className="employee-recent-empty__text">{t("employee.noReportsYet")}</p>
+                  <p className="employee-recent-empty__text">{t("user.noReportsYet")}</p>
                 </div>
               </div>
             ) : null}
@@ -143,11 +158,15 @@ export function EmployeeHomePage() {
         </section>
       </DashboardSectionMotion>
 
+      <DashboardSectionMotion>
+        <CityResolutionStatsPanel cityId={cityId} />
+      </DashboardSectionMotion>
+
       {summary.isLoading ? (
         <ChartSkeletonGrid />
       ) : s ? (
         <DashboardSectionMotion>
-          <DashboardCharts scope="employee" byStatus={s.byStatus} trend14={s.trend14} showTechnicianBar={false} />
+          <DashboardCharts scope="user" byStatus={s.byStatus} trend14={s.trend14} showTechnicianBar={false} />
         </DashboardSectionMotion>
       ) : null}
     </DashboardPageMotion>

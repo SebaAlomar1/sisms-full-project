@@ -1,6 +1,8 @@
-import type { Prisma } from "@prisma/client";
+import type { IncidentPriority, Prisma } from "@prisma/client";
+import { resolutionAverageWhere } from "../domain/incident-analytics.js";
 import { prisma } from "../lib/prisma.js";
-import { ORG_DEPARTMENTS_SEED } from "../domain/org-departments.js";
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export class AnalyticsRepository {
   async countIncidents(where?: Prisma.IncidentWhereInput): Promise<number> {
@@ -21,23 +23,43 @@ export class AnalyticsRepository {
     });
   }
 
-  async averageResolutionHours(where?: Prisma.IncidentWhereInput): Promise<number | null> {
+  async averageResolutionDays(where?: Prisma.IncidentWhereInput): Promise<number | null> {
     const rows = await prisma.incident.findMany({
-      where: { ...(where ?? {}), resolvedAt: { not: null } },
-      select: { createdAt: true, resolvedAt: true },
+      where: resolutionAverageWhere(where ?? {}),
+      select: { startTime: true, endTime: true, createdAt: true, resolvedAt: true },
     });
     if (rows.length === 0) return null;
     const totalMs = rows.reduce((sum, r) => {
-      if (!r.resolvedAt) return sum;
-      return sum + (r.resolvedAt.getTime() - r.createdAt.getTime());
+      const end = r.endTime ?? r.resolvedAt;
+      const start = r.startTime ?? r.createdAt;
+      if (!end) return sum;
+      return sum + (end.getTime() - start.getTime());
     }, 0);
-    return totalMs / rows.length / (1000 * 60 * 60);
+    return totalMs / rows.length / MS_PER_DAY;
   }
 
-  async technicianPerformance() {
-    const allowedDepartmentNames = ORG_DEPARTMENTS_SEED.map((d) => d.nameAr);
+  async resolutionStats(where: Prisma.IncidentWhereInput): Promise<{ averageDays: number | null; count: number }> {
+    const rows = await prisma.incident.findMany({
+      where: resolutionAverageWhere(where),
+      select: { startTime: true, endTime: true, createdAt: true, resolvedAt: true },
+    });
+    if (rows.length === 0) {
+      return { averageDays: null, count: 0 };
+    }
+    const totalMs = rows.reduce((sum, r) => {
+      const end = r.endTime ?? r.resolvedAt!;
+      const start = r.startTime ?? r.createdAt;
+      return sum + (end.getTime() - start.getTime());
+    }, 0);
+    return {
+      averageDays: totalMs / rows.length / MS_PER_DAY,
+      count: rows.length,
+    };
+  }
+
+  async technicianPerformance(cityId: number) {
     const approvedDepartments = await prisma.serviceDepartment.findMany({
-      where: { nameAr: { in: allowedDepartmentNames }, isActive: true },
+      where: { cityId, isActive: true, defaultTechnicianId: { not: null } },
       select: { defaultTechnicianId: true },
     });
     const approvedTechIds = approvedDepartments
@@ -51,9 +73,13 @@ export class AnalyticsRepository {
     });
     const results = [];
     for (const t of techs) {
-      const assigned = await prisma.incident.count({ where: { technicianId: t.id } });
+      const assigned = await prisma.incident.count({ where: { technicianId: t.id, cityId } });
       const resolved = await prisma.incident.count({
-        where: { technicianId: t.id, status: { in: ["RESOLVED", "COMPLETED", "CLOSED", "CLOSED_WITHOUT_SOLUTION"] } },
+        where: {
+          technicianId: t.id,
+          cityId,
+          status: { in: ["RESOLVED", "COMPLETED", "CLOSED", "CLOSED_WITHOUT_SOLUTION"] },
+        },
       });
       results.push({ technicianId: t.id, fullName: t.fullName, assigned, resolved });
     }
@@ -153,5 +179,95 @@ export class AnalyticsRepository {
       counts.set(k, (counts.get(k) ?? 0) + 1);
     }
     return keys.map((day) => ({ day, count: counts.get(day) ?? 0 }));
+  }
+
+  /** Reported (by createdAt) and resolved (by resolvedAt) counts per calendar month (UTC). */
+  async incidentsMonthlyOverview(year: number, where: Prisma.IncidentWhereInput = {}) {
+    const start = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
+    const end = new Date(Date.UTC(year + 1, 0, 1, 0, 0, 0, 0));
+    const monthKeys = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"] as const;
+
+    const buckets = monthKeys.map((key, monthIndex) => ({
+      key,
+      monthIndex,
+      reported: 0,
+      resolved: 0,
+    }));
+
+    const [createdRows, resolvedRows] = await Promise.all([
+      prisma.incident.findMany({
+        where: { ...where, createdAt: { gte: start, lt: end } },
+        select: { createdAt: true },
+      }),
+      prisma.incident.findMany({
+        where: { ...where, resolvedAt: { gte: start, lt: end, not: null } },
+        select: { resolvedAt: true },
+      }),
+    ]);
+
+    for (const row of createdRows) {
+      buckets[row.createdAt.getUTCMonth()]!.reported += 1;
+    }
+    for (const row of resolvedRows) {
+      if (!row.resolvedAt) continue;
+      buckets[row.resolvedAt.getUTCMonth()]!.resolved += 1;
+    }
+
+    return buckets;
+  }
+
+  /** Average resolution time (days) per directorate and priority within a city. */
+  async departmentResolutionByPriority(cityId: number) {
+    const priorities: IncidentPriority[] = ["HIGH", "MEDIUM", "LOW"];
+
+    const departments = await prisma.serviceDepartment.findMany({
+      where: { cityId, isActive: true },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, code: true, nameAr: true, nameEn: true, sortOrder: true },
+    });
+
+    const rows = [];
+    for (const dept of departments) {
+      const byPriority: Record<
+        IncidentPriority,
+        { avgDays: number | null; count: number }
+      > = {
+        HIGH: { avgDays: null, count: 0 },
+        MEDIUM: { avgDays: null, count: 0 },
+        LOW: { avgDays: null, count: 0 },
+      };
+
+      for (const priority of priorities) {
+        const incidents = await prisma.incident.findMany({
+          where: resolutionAverageWhere({
+            cityId,
+            serviceDepartmentId: dept.id,
+            priority,
+          }),
+          select: { startTime: true, endTime: true, createdAt: true, resolvedAt: true },
+        });
+        byPriority[priority].count = incidents.length;
+        if (incidents.length > 0) {
+          const totalDays = incidents.reduce((sum, row) => {
+            const end = row.endTime ?? row.resolvedAt!;
+            const start = row.startTime ?? row.createdAt;
+            const ms = end.getTime() - start.getTime();
+            return sum + ms / (1000 * 60 * 60 * 24);
+          }, 0);
+          byPriority[priority].avgDays = Math.round((totalDays / incidents.length) * 10) / 10;
+        }
+      }
+
+      rows.push({
+        departmentId: dept.id,
+        code: dept.code,
+        nameAr: dept.nameAr,
+        nameEn: dept.nameEn,
+        sortOrder: dept.sortOrder,
+        byPriority,
+      });
+    }
+
+    return rows;
   }
 }

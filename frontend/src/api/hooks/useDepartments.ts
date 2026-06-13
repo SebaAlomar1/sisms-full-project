@@ -10,11 +10,13 @@ export type ServiceDepartment = {
   defaultTechnician?: { id: string; fullName: string; email: string } | null;
 };
 
-export function useServiceDepartments() {
+export function useServiceDepartments(cityId?: number | null) {
   return useQuery({
-    queryKey: ["departments"],
+    queryKey: ["departments", cityId ?? "all"],
     queryFn: async () => {
-      const { data } = await api.get<ServiceDepartment[]>("/api/departments");
+      const { data } = await api.get<ServiceDepartment[]>("/api/departments", {
+        params: cityId != null && cityId > 0 ? { cityId } : {},
+      });
       return data;
     },
   });

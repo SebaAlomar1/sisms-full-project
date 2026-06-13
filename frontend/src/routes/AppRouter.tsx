@@ -1,12 +1,19 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "../components/layout/PublicLayout";
-import { EmployeeLayout } from "../layouts/EmployeeLayout";
+import { UserLayout } from "../layouts/UserLayout";
+import { StaffLayout } from "../layouts/StaffLayout";
 import { TechnicianLayout } from "../layouts/TechnicianLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
+import { CitizenLegacyRedirect } from "./CitizenLegacyRedirect";
 import { HomePage } from "../pages/HomePage";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
+import { RegisterCitizenPage } from "../pages/RegisterCitizenPage";
+import { RegisterStaffPage } from "../pages/RegisterStaffPage";
+import { ForgotPasswordPage } from "../pages/ForgotPasswordPage";
+import { ResetPasswordPage } from "../pages/ResetPasswordPage";
+import { VerifyEmailPage } from "../pages/VerifyEmailPage";
 import { EmployeeHomePage } from "../pages/employee/EmployeeHomePage";
 import { ReportIncidentPage } from "../pages/employee/ReportIncidentPage";
 import { TechnicianHomePage } from "../pages/technician/TechnicianHomePage";
@@ -29,19 +36,40 @@ export function AppRouter() {
           <Route index element={<HomePage />} />
           <Route path="login" element={<LoginPage />} />
           <Route path="register" element={<RegisterPage />} />
+          <Route path="register/citizen" element={<RegisterCitizenPage />} />
+          <Route path="register/staff" element={<RegisterStaffPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route path="verify-email" element={<VerifyEmailPage />} />
           <Route path="kb" element={<KnowledgeSearchPage showVisitorChrome />} />
         </Route>
 
+        {/* Citizen / reporter — user@sisms.local → /user */}
         <Route element={<ProtectedRoute roles={["EMPLOYEE"]} />}>
-          <Route path="/employee" element={<EmployeeLayout />}>
+          <Route path="/user" element={<UserLayout />}>
             <Route index element={<EmployeeHomePage />} />
             <Route path="report" element={<ReportIncidentPage />} />
-            <Route path="incidents" element={<IncidentsListPage basePath="/employee" titleKey="incidents.titleMy" />} />
-            <Route path="incidents/:id" element={<IncidentDetailPage listPath="/employee/incidents" />} />
+            <Route path="incidents" element={<IncidentsListPage basePath="/user" titleKey="incidents.titleMy" />} />
+            <Route path="incidents/:id" element={<IncidentDetailPage listPath="/user/incidents" />} />
             <Route path="knowledge" element={<KnowledgeSearchPage />} />
+          </Route>
+          <Route path="/employee" element={<CitizenLegacyRedirect />} />
+          <Route path="/employee/*" element={<CitizenLegacyRedirect />} />
+        </Route>
+
+        {/* Approver staff — employee@sisms.local → /employee */}
+        <Route element={<ProtectedRoute roles={["ADMIN"]} adminZone="staff" />}>
+          <Route path="/employee" element={<StaffLayout />}>
+            <Route index element={<AdminHomePage />} />
+            <Route path="incidents" element={<IncidentsListPage basePath="/employee" titleKey="incidents.titleAll" />} />
+            <Route
+              path="incidents/:id"
+              element={<IncidentDetailPage listPath="/employee/incidents" adminIncidentTools />}
+            />
           </Route>
         </Route>
 
+        {/* Technician / agency — tech@ & agency-* → /tech */}
         <Route element={<ProtectedRoute roles={["TECHNICIAN"]} />}>
           <Route path="/tech" element={<TechnicianLayout />}>
             <Route index element={<TechnicianHomePage />} />
@@ -51,7 +79,8 @@ export function AppRouter() {
           </Route>
         </Route>
 
-        <Route element={<ProtectedRoute roles={["ADMIN"]} />}>
+        {/* System admin — admin@sisms.local → /admin */}
+        <Route element={<ProtectedRoute roles={["ADMIN"]} adminZone="system" />}>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminHomePage />} />
             <Route path="incidents" element={<IncidentsListPage basePath="/admin" titleKey="incidents.titleAll" />} />

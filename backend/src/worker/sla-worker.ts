@@ -15,8 +15,7 @@ import { NoOpRealTimeEmitter } from "../services/realtime/IRealTimeEmitter.js";
 import { SlaEscalationProcessor } from "../jobs/sla-escalation.processor.js";
 import { disconnectPrisma } from "../lib/prisma.js";
 
-const policyRepo = new SlaPolicyRepository();
-const policyService = new SlaPolicyService(policyRepo);
+const policyService = new SlaPolicyService(new SlaPolicyRepository());
 const userRepo = new UserRepository();
 const processor = new SlaEscalationProcessor(
   new SlaRepository(),

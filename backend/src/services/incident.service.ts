@@ -1,5 +1,6 @@
-import type { IncidentStatus, Role } from "@prisma/client";
+import type { IncidentPriority, IncidentStatus, Role } from "@prisma/client";
 import { AppError } from "../errors/AppError.js";
+import { canCitizenCancel } from "../domain/incident-analytics.js";
 import {
   IncidentRepository,
   type IncidentListFilters,
@@ -39,7 +40,7 @@ export class IncidentService {
    */
   async createForEmployee(
     employeeId: string,
-    input: { title: string; description: string; location: string }
+    input: { title: string; description: string; location: string; cityId: number }
   ) {
     const classified = await this.ai.classifyForNewIncident(input.title, input.description);
 
@@ -51,10 +52,12 @@ export class IncidentService {
       status: "NEW",
       category: { connect: { id: classified.predictedCategoryId } },
       creator: { connect: { id: employeeId } },
+      city: { connect: { id: input.cityId } },
     });
 
     await this.ai.persistForIncident(incident.id, classified);
-    await this.sla.ensureSlaForIncident(incident.id, incident.createdAt, incident.priority);
+    await this.users.setCityIdIfUnset(employeeId, input.cityId);
+    await this.sla.ensureSlaForIncident(incident.id, incident.startTime, incident.priority, incident.cityId);
     await this.audit.logIncidentAction(incident.id, employeeId, "INCIDENT_CREATED", null, incident.title);
 
     const full = await this.incidents.findById(incident.id);
@@ -95,6 +98,9 @@ export class IncidentService {
     if (!dept || !dept.isActive) {
       throw new AppError(400, "Invalid agency");
     }
+    if (dept.cityId !== incident.cityId) {
+      throw new AppError(400, "Agency does not belong to the incident city");
+    }
     if (!dept.defaultTechnicianId) {
       throw new AppError(400, "Agency has no account configured");
     }
@@ -134,6 +140,98 @@ export class IncidentService {
     return full;
   }
 
+  /** Approver (ADMIN) or reporter (EMPLOYEE) may override AI-suggested priority on open reports. */
+  async updatePriority(
+    incidentId: number,
+    actorId: string,
+    role: Role,
+    priority: IncidentPriority
+  ) {
+    const incident = await this.incidents.findById(incidentId);
+    if (!incident) {
+      throw new AppError(404, "Incident not found");
+    }
+
+    const locked: IncidentStatus[] = ["CLOSED", "CLOSED_WITHOUT_SOLUTION", "CANCELLED_BY_CITIZEN"];
+    if (locked.includes(incident.status)) {
+      throw new AppError(400, "Cannot change priority on closed incidents");
+    }
+
+    if (role === "EMPLOYEE") {
+      if (incident.creatorId !== actorId) {
+        throw new AppError(403, "Only the reporter can change priority on their incident");
+      }
+      if (incident.status !== "NEW") {
+        throw new AppError(400, "Priority can only be changed before the report is forwarded");
+      }
+    } else if (role !== "ADMIN") {
+      throw new AppError(403, "Only approvers or the reporter can change priority");
+    }
+
+    if (incident.priority === priority) {
+      return this.getDetailForUser(incidentId, actorId, role);
+    }
+
+    const previous = incident.priority;
+    await this.incidents.update(incidentId, { priority });
+    await this.sla.ensureSlaForIncident(incidentId, incident.startTime, priority, incident.cityId);
+    await this.audit.logIncidentAction(
+      incidentId,
+      actorId,
+      "PRIORITY_CHANGE",
+      previous,
+      priority
+    );
+
+    const full = await this.incidents.findById(incidentId);
+    if (!full) {
+      throw new AppError(404, "Incident not found");
+    }
+    await broadcastIncidentUpdate(this.realtime, this.users, full, actorId);
+    return this.getDetailForUser(incidentId, actorId, role);
+  }
+
+  /** Citizen (EMPLOYEE) cancels their own open report. */
+  async cancelByCitizen(incidentId: number, citizenId: string, cancelReason?: string) {
+    const incident = await this.incidents.findById(incidentId);
+    if (!incident) {
+      throw new AppError(404, "Incident not found");
+    }
+    if (incident.creatorId !== citizenId) {
+      throw new AppError(403, "Only the reporter can cancel this incident");
+    }
+    if (!canCitizenCancel(incident.status)) {
+      throw new AppError(400, "This incident cannot be cancelled in its current state");
+    }
+
+    const reason = cancelReason?.trim() || "Cancelled by reporter";
+    const now = new Date();
+    const prev = incident.status;
+
+    await this.incidents.update(incidentId, {
+      status: "CANCELLED_BY_CITIZEN",
+      cancelledAt: now,
+      cancelReason: reason,
+      endTime: null,
+      resolvedAt: null,
+    });
+    await this.audit.logIncidentAction(
+      incidentId,
+      citizenId,
+      "STATUS_CHANGE",
+      prev,
+      "CANCELLED_BY_CITIZEN"
+    );
+
+    const full = await this.incidents.findById(incidentId);
+    if (!full) {
+      throw new AppError(404, "Incident not found");
+    }
+    await this.notifications.onStatusChanged(full, citizenId);
+    await broadcastIncidentUpdate(this.realtime, this.users, full, citizenId);
+    return this.getDetailForUser(incidentId, citizenId, "EMPLOYEE");
+  }
+
   async listForUser(userId: string, role: Role, filters: IncidentListFilters) {
     if (role === "ADMIN") {
       return this.incidents.listForAdmin(filters);
@@ -154,8 +252,8 @@ export class IncidentService {
     return this.incidents.listPageForEmployee(userId, params);
   }
 
-  async listRecentForUser(userId: string, role: Role, limit = 8) {
-    return this.incidents.listRecentForUser(userId, role, limit);
+  async listRecentForUser(userId: string, role: Role, limit = 8, cityId?: number) {
+    return this.incidents.listRecentForUser(userId, role, limit, cityId);
   }
 
   async getDetailForUser(incidentId: number, userId: string, role: Role) {
@@ -229,10 +327,13 @@ export class IncidentService {
     const data: {
       status: IncidentStatus;
       resolvedAt?: Date | null;
+      endTime?: Date | null;
       resolutionSummary?: string;
     } = { status: nextStatus };
     if (nextStatus === "RESOLVED" || nextStatus === "COMPLETED") {
-      data.resolvedAt = new Date();
+      const now = new Date();
+      data.resolvedAt = now;
+      data.endTime = now;
       if (summary) data.resolutionSummary = summary;
     }
     if (nextStatus === "CLOSED" || nextStatus === "CLOSED_WITHOUT_SOLUTION") {
@@ -240,11 +341,16 @@ export class IncidentService {
         data.resolutionSummary = summary;
       }
       if (!incident.resolvedAt) {
-        data.resolvedAt = new Date();
+        const now = new Date();
+        data.resolvedAt = now;
+        data.endTime = now;
+      } else if (!incident.endTime) {
+        data.endTime = incident.resolvedAt;
       }
     }
     if (nextStatus === "IN_PROGRESS" && incident.status === "RESOLVED") {
       data.resolvedAt = null;
+      data.endTime = null;
     }
     await this.incidents.update(incidentId, data);
     await this.audit.logIncidentAction(incidentId, actorId, "STATUS_CHANGE", prev, nextStatus);

@@ -6,6 +6,7 @@ import { departmentLabel } from "../../api/hooks/useDepartments";
 import axios from "axios";
 import type { TFunction } from "i18next";
 import { useIncidentsPaged } from "../../api/hooks/useIncidents";
+import { useAppSelector } from "../../hooks/useAppSelector";
 import { DataTable, type Column } from "../../components/common/DataTable";
 import { IncidentsTableToolbar, type IncidentsTableToolbarState } from "../../components/incidents/IncidentsTableToolbar";
 import { PriorityIcon } from "../../components/common/PriorityIcon";
@@ -58,6 +59,7 @@ function syncUrlParams(params: URLSearchParams, page: number, toolbar: Incidents
 
 export function IncidentsListPage({ basePath, titleKey }: { basePath: string; titleKey: string }) {
   const { t, i18n } = useTranslation();
+  const cityId = useAppSelector((s) => s.city.selectedCityId);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get("page")) || 1));
@@ -81,8 +83,9 @@ export function IncidentsListPage({ basePath, titleKey }: { basePath: string; ti
       priority: toolbar.priority,
       categoryId: toolbar.categoryId,
       sort: toolbar.sort,
+      ...(cityId != null ? { cityId } : {}),
     }),
-    [page, toolbar]
+    [page, toolbar, cityId]
   );
 
   const { data, isLoading, isError, error } = useIncidentsPaged<IncidentListItem>(queryParams);

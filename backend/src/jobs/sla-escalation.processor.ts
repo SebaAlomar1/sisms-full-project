@@ -7,6 +7,9 @@ import type { SlaPolicyService } from "../services/sla-policy.service.js";
 /** Hours before due date to send SLA_WARNING (also capped by remaining time in runDeadlineWarnings). */
 const DEFAULT_WARNING_LEAD_HOURS = 2;
 
+const MAX_ESCALATION_LEVELS = 3;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
 export class SlaEscalationProcessor {
   constructor(
     private readonly sla: SlaRepository,
@@ -40,22 +43,22 @@ export class SlaEscalationProcessor {
   }
 
   async runEscalations(now: Date = new Date()): Promise<void> {
-    const { maxEscalationLevel, cooldownHours } = await this.policy.escalationConfig();
-    const cooldownMs = cooldownHours * 60 * 60 * 1000;
-    const eligible = await this.sla.findEligibleForEscalation({
-      now,
-      maxEscalationLevel,
-      cooldownMs,
-    });
+    const eligible = await this.sla.findEligibleForEscalation({ now });
     if (eligible.length === 0) return;
 
     const adminIds = await this.users.listIdsByRole("ADMIN");
     const actorId = adminIds[0];
 
     for (const row of eligible) {
+      const incident = row.incident;
+      if (row.escalationLevel >= MAX_ESCALATION_LEVELS) continue;
+
+      const waitDays = await this.policy.waitPeriodDays(incident.cityId);
+      const cooldownCutoff = new Date(now.getTime() - waitDays * MS_PER_DAY);
+      if (row.lastEscalatedAt && row.lastEscalatedAt >= cooldownCutoff) continue;
+
       const nextLevel = row.escalationLevel + 1;
       await this.sla.applyEscalationStep(row.id, nextLevel, now);
-      const incident = row.incident;
       if (actorId) {
         await this.audit.logIncidentAction(
           incident.id,

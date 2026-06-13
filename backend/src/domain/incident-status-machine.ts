@@ -8,7 +8,7 @@ import type { IncidentStatus } from "@prisma/client";
  * compatibility while supporting richer state tracking.
  */
 export const allowedTransitions: Record<IncidentStatus, IncidentStatus[]> = {
-  NEW: ["IN_PROGRESS", "PENDING_ROUTING"],
+  NEW: ["IN_PROGRESS", "PENDING_ROUTING", "CANCELLED_BY_CITIZEN"],
   IN_PROGRESS: [
     "NEEDS_INFO",
     "IN_EXECUTION",
@@ -27,7 +27,7 @@ export const allowedTransitions: Record<IncidentStatus, IncidentStatus[]> = {
   NEEDS_INFO: ["IN_PROGRESS", "IN_EXECUTION"],
   RESOLVED: ["CLOSED", "CLOSED_WITHOUT_SOLUTION"],
   CLOSED: [],
-  PENDING_ROUTING: ["IN_PROGRESS", "IN_EXECUTION", "TRANSFERRED_TO_OTHER_DEPT"],
+  PENDING_ROUTING: ["IN_PROGRESS", "IN_EXECUTION", "TRANSFERRED_TO_OTHER_DEPT", "CANCELLED_BY_CITIZEN"],
   WAITING_PARTS: ["IN_EXECUTION", "DELAYED", "PARTIALLY_PROCESSED", "COMPLETED"],
   WAITING_OTHER_ENTITY: ["IN_EXECUTION", "TRANSFERRED_TO_OTHER_DEPT", "DELAYED", "COMPLETED"],
   TRANSFERRED_TO_OTHER_DEPT: ["PENDING_ROUTING", "IN_PROGRESS", "IN_EXECUTION"],

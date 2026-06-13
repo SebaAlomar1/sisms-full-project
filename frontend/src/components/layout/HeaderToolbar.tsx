@@ -5,6 +5,7 @@ import { LogOut, UserRound } from "lucide-react";
 import { LanguageSwitcher } from "../i18n/LanguageSwitcher";
 import { ThemeToggle } from "../theme/ThemeToggle";
 import { NotificationBell } from "../notifications/NotificationBell";
+import { DashboardBrandMark } from "../dashboard/DashboardBrandMark";
 
 type HeaderToolbarProps = {
   variant: "public" | "dashboard";
@@ -36,8 +37,12 @@ export function HeaderToolbar({
 
   return (
     <div className={`header-bar ${isDashboard ? "header-bar--dashboard" : "header-bar--public"}`}>
-      {leading ? <div className="header-bar__leading site-header__tools-mobile">{leading}</div> : null}
-      {isDashboard ? <div className="header-bar__spacer" aria-hidden /> : null}
+      {leading ? <div className="header-bar__leading">{leading}</div> : null}
+      {isDashboard ? (
+        <div className="header-bar__spacer header-bar__brand-zone">
+          <DashboardBrandMark />
+        </div>
+      ) : null}
 
       <div className="header-bar__actions">
         {showAccountGroup ? (
@@ -75,15 +80,11 @@ export function HeaderToolbar({
             <HeaderDivider />
             <div className="header-bar__group header-bar__group--account">
               {showUserChip ? (
-                <div className="dashboard-user-chip flex items-center gap-2 rounded-xl border py-1 pe-2.5 ps-1">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[image:var(--gradient-brand)] text-xs font-bold text-[color:var(--on-primary)] shadow-sm">
+                <div className="dashboard-user-chip">
+                  <span className="dashboard-user-chip__avatar" aria-hidden>
                     {userDisplayName.charAt(0).toUpperCase()}
                   </span>
-                  <span className="hidden min-w-0 md:block">
-                    <span className="dashboard-user-chip-name block max-w-[9rem] truncate text-sm font-semibold">
-                      {userDisplayName}
-                    </span>
-                  </span>
+                  <span className="dashboard-user-chip__name hidden md:block">{userDisplayName}</span>
                 </div>
               ) : null}
               {onLogout ? (

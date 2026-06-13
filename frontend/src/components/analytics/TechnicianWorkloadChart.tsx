@@ -24,9 +24,12 @@ type TechRow = { name: string; shortName: string; assigned: number; resolved: nu
 const ROW_HEIGHT = 44;
 
 export function TechnicianWorkloadChart({ rows }: { rows: TechnicianPerfRow[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useChartTheme();
   const [pick, setPick] = useState<TechRow | null>(null);
+
+  const assignedLabel = t("analytics.assignedSeries");
+  const resolvedLabel = t("analytics.resolvedSeries");
 
   const data = useMemo(
     () =>
@@ -45,6 +48,13 @@ export function TechnicianWorkloadChart({ rows }: { rows: TechnicianPerfRow[] })
   const labelWidth = useMemo(() => technicianChartLabelWidth(data.map((d) => d.name)), [data]);
   const chartHeight = Math.max(CHART_LAYOUT.height, data.length * ROW_HEIGHT + 48);
   const hasData = data.length > 0;
+  const chartLocaleKey = i18n.language;
+
+  const formatSeriesName = (name: string) => {
+    if (name === assignedLabel || name === "assigned") return assignedLabel;
+    if (name === resolvedLabel || name === "resolved") return resolvedLabel;
+    return name;
+  };
 
   return (
     <ChartPanel
@@ -66,7 +76,7 @@ export function TechnicianWorkloadChart({ rows }: { rows: TechnicianPerfRow[] })
         ) : null
       }
     >
-      <div style={{ height: chartHeight }} className="w-full min-h-[280px]">
+      <div style={{ height: chartHeight }} className="w-full min-h-[280px]" key={`tech-${chartLocaleKey}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={data}
@@ -109,11 +119,19 @@ export function TechnicianWorkloadChart({ rows }: { rows: TechnicianPerfRow[] })
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip cursor={{ fill: theme.cursorFill }} content={<ChartTooltip formatValue={(v) => String(v)} />} />
-            <Legend wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+            <Tooltip
+              cursor={{ fill: theme.cursorFill }}
+              content={
+                <ChartTooltip formatName={formatSeriesName} formatValue={(v) => String(v)} />
+              }
+            />
+            <Legend
+              formatter={(value) => formatSeriesName(String(value))}
+              wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
+            />
             <Bar
               dataKey="assigned"
-              name={t("analytics.assignedSeries")}
+              name={assignedLabel}
               fill={`url(#${CHART_GRADIENT_IDS.primary})`}
               radius={[0, CHART_LAYOUT.barRadiusH, CHART_LAYOUT.barRadiusH, 0]}
               filter={theme.shadowFilter}
@@ -125,7 +143,7 @@ export function TechnicianWorkloadChart({ rows }: { rows: TechnicianPerfRow[] })
             />
             <Bar
               dataKey="resolved"
-              name={t("analytics.resolvedSeries")}
+              name={resolvedLabel}
               fill={`url(#${CHART_GRADIENT_IDS.success})`}
               radius={[0, CHART_LAYOUT.barRadiusH, CHART_LAYOUT.barRadiusH, 0]}
               filter={theme.shadowFilter}

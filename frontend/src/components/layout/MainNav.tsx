@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useAppSelector } from "../../hooks/useAppSelector";
-import { homePathForRole } from "../../utils/authPaths";
+import { homePathForUser } from "../../utils/authPaths";
 import type { AuthUser } from "../../types/auth";
 import { HeaderToolbar } from "./HeaderToolbar";
 import { LanguageSwitcher } from "../i18n/LanguageSwitcher";
@@ -22,9 +22,9 @@ import { btnPrimary } from "../../theme/classes";
 function headerCtaForUser(user: AuthUser | null | undefined): { to: string; labelKey: string; icon: typeof LayoutDashboard } | null {
   if (!user?.role) return null;
   if (user.role === "EMPLOYEE") {
-    return { to: "/employee/report", labelKey: "nav.reportIncident", icon: PlusCircle };
+    return { to: "/user/report", labelKey: "nav.reportIncident", icon: PlusCircle };
   }
-  return { to: homePathForRole(user.role), labelKey: "nav.dashboard", icon: LayoutDashboard };
+  return { to: homePathForUser(user), labelKey: "nav.dashboard", icon: LayoutDashboard };
 }
 
 export function MainNav({
@@ -41,7 +41,7 @@ export function MainNav({
   const user = useAppSelector((s) => s.auth.user);
   const isAuthenticated = Boolean(user);
 
-  const dashboardHref = user?.role ? homePathForRole(user.role) : null;
+  const dashboardHref = user ? homePathForUser(user) : null;
   const headerCta = headerCtaForUser(user);
   const CtaIcon = headerCta?.icon;
 
@@ -149,7 +149,7 @@ export function MainNav({
           <div className="site-header__zone site-header__zone--brand">
             <Link to="/" className="site-header__brand" aria-label={t("public.brand")}>
               <span className="site-header__brand-mark" aria-hidden>
-                {brandInitial}
+                <span className="site-header__brand-letter">{brandInitial}</span>
               </span>
               <span className="site-header__brand-text" dir="auto">
                 <span className="site-header__brand-name">{t("public.brand")}</span>

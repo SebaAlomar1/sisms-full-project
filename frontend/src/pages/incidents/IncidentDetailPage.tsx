@@ -1,15 +1,17 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Building2, CheckCircle2, Clock3, ListChecks, MessageSquare } from "lucide-react";
-import { IncidentAttachments, IncidentSlaPanel, type IncidentSla } from "../../components/incidents";
+import { ArrowLeft, Ban, Building2, CheckCircle2, Clock3, ListChecks, MessageSquare } from "lucide-react";
+import { IncidentAttachments, IncidentSlaPanel, PriorityResponseEstimate, type IncidentSla } from "../../components/incidents";
 import { canUploadIncidentAttachments } from "../../utils/incidentAccess";
 import { useAppSelector } from "../../hooks/useAppSelector";
 import {
   useApproveIncident,
+  useCancelIncident,
   useIncidentDetail,
   usePostComment,
+  useUpdateIncidentPriority,
   useUpdateIncidentStatus,
   type IncidentDetailResponse,
 } from "../../api/hooks/useIncidents";
@@ -21,6 +23,7 @@ import { PriorityIcon } from "../../components/common/PriorityIcon";
 import { Button, MapBlock } from "../../components/ui";
 import { Label } from "../../components/ui/Label";
 import {
+  alertSuccess,
   bodyText,
   cardPadding,
   linkBack,
@@ -34,6 +37,7 @@ import {
 } from "../../theme/classes";
 import { statusOptionsForTechnician } from "../../utils/incidentStatus";
 import { incidentStatusLabel } from "../../utils/incidentStatusLabel";
+import { incidentPriorityLabel } from "../../utils/incidentPriorityLabel";
 
 type AiAnalysisShape = {
   confidenceScore: number | null;
@@ -103,6 +107,8 @@ function IncidentDetailInner({
   adminIncidentTools?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const location = useLocation();
+  const justSubmitted = Boolean((location.state as { justSubmitted?: boolean } | null)?.justSubmitted);
   const role = useAppSelector((s) => s.auth.user?.role);
   const userId = useAppSelector((s) => s.auth.user?.id);
   const { data, isLoading, isError } = useIncidentDetail(incidentId);
@@ -110,12 +116,25 @@ function IncidentDetailInner({
   const postComment = usePostComment(incidentId);
   const updateStatus = useUpdateIncidentStatus(incidentId);
   const approveIncident = useApproveIncident(incidentId);
+  const updatePriority = useUpdateIncidentPriority(incidentId);
+  const cancelIncident = useCancelIncident(incidentId);
   const { register, handleSubmit, reset, formState } = useForm<CommentForm>({ defaultValues: { text: "" } });
   const [status, setStatus] = useState<string>("");
   const [resolutionSummary, setResolutionSummary] = useState("");
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [approveDeptId, setApproveDeptId] = useState<string>("");
   const [approveError, setApproveError] = useState<string | null>(null);
-  const departments = useServiceDepartments();
+  const [priorityEdit, setPriorityEdit] = useState<string>("");
+  const [priorityError, setPriorityError] = useState<string | null>(null);
+  const incidentCityId = (data?.incident as { cityId?: number } | undefined)?.cityId ?? null;
+  const departments = useServiceDepartments(incidentCityId);
+
+  useEffect(() => {
+    if (data?.incident) {
+      setPriorityEdit(String((data.incident as { priority?: string }).priority ?? ""));
+    }
+  }, [data?.incident]);
 
   const timelineItems = useMemo(() => (data ? normalizeTimeline(data) : []), [data]);
 
@@ -134,12 +153,35 @@ function IncidentDetailInner({
   const serviceDept = (inc as { serviceDepartment?: { nameAr: string; nameEn: string } | null })
     .serviceDepartment;
   const resolutionText = String((inc as { resolutionSummary?: string | null }).resolutionSummary ?? "");
+  const cancelReasonText = String((inc as { cancelReason?: string | null }).cancelReason ?? "");
+  const cancelledAt = (inc as { cancelledAt?: string | null }).cancelledAt;
+  const terminalStatuses = new Set([
+    "CLOSED",
+    "RESOLVED",
+    "COMPLETED",
+    "CLOSED_WITHOUT_SOLUTION",
+    "CANCELLED_BY_CITIZEN",
+    "UNPROCESSABLE",
+  ]);
+  const canCancelAsCitizen =
+    role === "EMPLOYEE" &&
+    inc.creator.id === userId &&
+    !terminalStatuses.has(String(inc.status));
   const statusChoices =
     role === "TECHNICIAN" ? statusOptionsForTechnician(String(inc.status)) : [];
   const canChangeStatus = role === "TECHNICIAN" && statusChoices.length > 0;
   const showStatusReadOnly = role === "ADMIN" && Boolean(adminIncidentTools);
   const canApproveAndForward =
     role === "ADMIN" && String(inc.status) === "NEW";
+  const priorityLocked = ["CLOSED", "CLOSED_WITHOUT_SOLUTION", "CANCELLED_BY_CITIZEN"].includes(
+    String(inc.status)
+  );
+  const canEditPriority =
+    !priorityLocked &&
+    ((role === "ADMIN" && Boolean(adminIncidentTools)) ||
+      (role === "EMPLOYEE" &&
+        inc.creator.id === userId &&
+        String(inc.status) === "NEW"));
   const needsResolutionNote = status === "CLOSED" || status === "RESOLVED" || status === "COMPLETED";
   const canUploadAttachments =
     Boolean(userId && role) &&
@@ -147,11 +189,19 @@ function IncidentDetailInner({
       creatorId: inc.creator.id,
       technicianId: tech?.id ?? null,
     });
+  const isReporterView = role === "EMPLOYEE" && !adminIncidentTools;
+  const showPriorityEstimate =
+    isReporterView && !terminalStatuses.has(String(inc.status));
 
   const locationText = String((inc as { location?: string }).location ?? "");
 
   return (
     <div className="mx-auto max-w-6xl space-y-8">
+      {justSubmitted && isReporterView ? (
+        <p className={alertSuccess} role="status">
+          {t("incidentDetail.submitSuccessBanner")}
+        </p>
+      ) : null}
       <div>
         <Link to={listPath} className={`${linkBack} gap-1.5`}>
           <ArrowLeft className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden />
@@ -164,8 +214,16 @@ function IncidentDetailInner({
           </span>
           <PriorityIcon priority={String(inc.priority)} />
           <span>#{inc.id}</span>
-          <span>{locationText}</span>
+          {locationText ? <span>{locationText}</span> : null}
         </div>
+        {showPriorityEstimate ? (
+          <div className="mt-3 max-w-2xl">
+            <PriorityResponseEstimate
+              priority={String(inc.priority)}
+              cityId={(inc as { cityId?: number }).cityId}
+            />
+          </div>
+        ) : null}
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
@@ -186,6 +244,23 @@ function IncidentDetailInner({
               <div className="mt-3">
                 <p className="font-medium text-text-main">{t("incidentDetail.resolutionSummary")}</p>
                 <p className={`mt-1 whitespace-pre-wrap ${bodyText}`}>{resolutionText}</p>
+              </div>
+            ) : null}
+            {String(inc.status) === "CANCELLED_BY_CITIZEN" ? (
+              <div className="mt-3 rounded-lg border border-[#95A5A6]/35 bg-[#95A5A6]/10 p-3">
+                <p className="font-medium text-text-main">{t("incidentDetail.cancelledBanner")}</p>
+                {cancelReasonText ? (
+                  <p className={`mt-1 whitespace-pre-wrap ${bodyText}`}>
+                    {t("incidentDetail.cancelReasonLabel")}: {cancelReasonText}
+                  </p>
+                ) : null}
+                {cancelledAt ? (
+                  <p className={`mt-1 ${mutedText}`}>
+                    {t("incidentDetail.cancelledAt", {
+                      time: new Date(cancelledAt).toLocaleString(),
+                    })}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </section>
@@ -215,7 +290,7 @@ function IncidentDetailInner({
               </p>
               <p className="text-text-main">
                 <span className="font-medium">{t("incidentDetail.priority")}:</span>{" "}
-                {String(inc.priority)}
+                {incidentPriorityLabel(t, String(inc.priority))}
               </p>
               <p className="text-text-main">
                 <span className="font-medium">{t("incidentDetail.createdAt")}:</span>{" "}
@@ -227,6 +302,49 @@ function IncidentDetailInner({
         </aside>
       </div>
 
+      {canCancelAsCitizen ? (
+        <section className={`${cardPadding} border border-[#95A5A6]/35`}>
+          <h2 className={`flex items-center gap-2 ${sectionTitle}`}>
+            <Ban className={sectionIconPrimary} aria-hidden />
+            {t("incidentDetail.cancelSection")}
+          </h2>
+          <p className={`mt-2 ${mutedText}`}>{t("incidentDetail.cancelLead")}</p>
+          <div className="mt-4 space-y-3">
+            <div>
+              <Label htmlFor="cancel-reason">{t("incidentDetail.cancelReasonLabel")}</Label>
+              <textarea
+                id="cancel-reason"
+                rows={2}
+                className={`${textarea} mt-1.5`}
+                value={cancelReason}
+                onChange={(e) => {
+                  setCancelReason(e.target.value);
+                  setCancelError(null);
+                }}
+                placeholder={t("incidentDetail.cancelReasonPlaceholder")}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="danger"
+              disabled={cancelIncident.isPending || cancelReason.trim().length < 3}
+              onClick={async () => {
+                setCancelError(null);
+                try {
+                  await cancelIncident.mutateAsync({ cancelReason: cancelReason.trim() });
+                  setCancelReason("");
+                } catch {
+                  setCancelError(t("incidentDetail.cancelError"));
+                }
+              }}
+            >
+              {cancelIncident.isPending ? t("incidentDetail.cancelling") : t("incidentDetail.cancelReport")}
+            </Button>
+            {cancelError ? <p className={textError}>{cancelError}</p> : null}
+          </div>
+        </section>
+      ) : null}
+
       {showStatusReadOnly ? (
         <section className={cardPadding}>
           <h2 className={sectionTitle}>{t("incidentDetail.incidentStatus")}</h2>
@@ -234,6 +352,53 @@ function IncidentDetailInner({
             <StatusBadge status={String(inc.status)} />
           </div>
           <p className={`mt-2 ${mutedText}`}>{t("incidentDetail.statusViewOnly")}</p>
+        </section>
+      ) : null}
+
+      {canEditPriority ? (
+        <section className={cardPadding}>
+          <h2 className={sectionTitle}>{t("incidentDetail.editPrioritySection")}</h2>
+          <p className={`mt-1 ${mutedText}`}>{t("incidentDetail.editPriorityLead")}</p>
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <div className="min-w-[12rem] flex-1">
+              <Label htmlFor="incident-priority">{t("incidentDetail.priority")}</Label>
+              <select
+                id="incident-priority"
+                className={`${select} mt-1.5`}
+                value={priorityEdit}
+                onChange={(e) => {
+                  setPriorityEdit(e.target.value);
+                  setPriorityError(null);
+                }}
+                disabled={updatePriority.isPending}
+              >
+                <option value="LOW">{t("incidents.priorityLow")}</option>
+                <option value="MEDIUM">{t("incidents.priorityMedium")}</option>
+                <option value="HIGH">{t("incidents.priorityHigh")}</option>
+              </select>
+            </div>
+            <Button
+              type="button"
+              disabled={
+                updatePriority.isPending ||
+                !priorityEdit ||
+                priorityEdit === String(inc.priority)
+              }
+              onClick={async () => {
+                setPriorityError(null);
+                try {
+                  await updatePriority.mutateAsync({ priority: priorityEdit });
+                } catch {
+                  setPriorityError(t("incidentDetail.priorityError"));
+                }
+              }}
+            >
+              {updatePriority.isPending
+                ? t("incidentDetail.savingPriority")
+                : t("incidentDetail.savePriority")}
+            </Button>
+          </div>
+          {priorityError ? <p className={`mt-2 ${textError}`}>{priorityError}</p> : null}
         </section>
       ) : null}
 

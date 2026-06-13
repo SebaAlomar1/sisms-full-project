@@ -7,6 +7,7 @@ import type { Agent } from "supertest";
 import { createExpressApp } from "./app.js";
 
 import { buildDependencies } from "./bootstrap/container.js";
+import { prisma } from "./lib/prisma.js";
 
 
 
@@ -70,7 +71,7 @@ describe("System smoke", () => {
 
   it("agency (technician) can list incidents and kb categories", async () => {
 
-    const agent = await loginAgent(app, "agency-electricity@sisms.local");
+    const agent = await loginAgent(app, "agency-electricity-damascus@sisms.local");
 
     const incidents = await agent.get("/api/incidents");
 
@@ -174,6 +175,82 @@ describe("System smoke", () => {
 
 
 
+  it("GET /api/cities lists predefined governorates", async () => {
+
+    const res = await request(app).get("/api/cities");
+
+    expect(res.status).toBe(200);
+
+    expect(Array.isArray(res.body)).toBe(true);
+
+    expect(res.body.length).toBeGreaterThanOrEqual(7);
+
+    const namesAr = (res.body as { nameAr: string }[]).map((c) => c.nameAr);
+
+    expect(namesAr).toEqual(expect.arrayContaining(["إدلب", "حلب", "دمشق", "حمص", "حماة", "اللاذقية", "طرطوس"]));
+
+  });
+
+
+
+  it("admin can add a new city with directorates", async () => {
+
+    const agent = await loginAgent(app, "admin@sisms.local");
+
+    const suffix = Date.now();
+
+    const createRes = await agent.post("/api/system/cities").send({
+
+      name: `Test City ${suffix}`,
+
+    });
+
+    expect(createRes.status).toBe(201);
+
+    expect(createRes.body).toMatchObject({ nameEn: `Test City ${suffix}` });
+
+    const listRes = await request(app).get("/api/cities");
+
+    const names = (listRes.body as { id: number; nameEn: string }[]).map((c) => c.nameEn);
+
+    expect(names).toContain(`Test City ${suffix}`);
+
+  });
+
+
+
+  it("GET /api/system/dashboard/monthly returns monthly buckets for admin", async () => {
+
+    const agent = await loginAgent(app, "admin@sisms.local");
+
+    const year = new Date().getFullYear();
+
+    const damascus = await prisma.city.findFirst({ where: { code: "DAMASCUS" } });
+
+    const res = await agent.get("/api/system/dashboard/monthly").query({ year, cityId: damascus!.id });
+
+    expect(res.status).toBe(200);
+
+    expect(Array.isArray(res.body)).toBe(true);
+
+    expect(res.body).toHaveLength(12);
+
+    expect(res.body[0]).toMatchObject({
+
+      key: "jan",
+
+      monthIndex: 0,
+
+      reported: expect.any(Number),
+
+      resolved: expect.any(Number),
+
+    });
+
+  });
+
+
+
   it("citizen paged list supports search and sort", async () => {
 
     const agent = await loginAgent(app, "user@sisms.local");
@@ -192,7 +269,7 @@ describe("System smoke", () => {
 
   it("agency paged list returns items for technician", async () => {
 
-    const agent = await loginAgent(app, "agency-electricity@sisms.local");
+    const agent = await loginAgent(app, "agency-electricity-damascus@sisms.local");
 
     const res = await agent.get("/api/incidents").query({ page: 1, pageSize: 5 });
 
@@ -201,6 +278,98 @@ describe("System smoke", () => {
     expect(Array.isArray(res.body.items)).toBe(true);
 
     expect(typeof res.body.total).toBe("number");
+
+  });
+
+
+
+  it("does not create a duplicate city request when the city already exists", async () => {
+
+    const suffix = Date.now();
+
+    const requestedName = `Approved City ${suffix}`;
+
+    const testUser = await prisma.user.findUnique({ where: { email: "user@sisms.local" } });
+
+    expect(testUser).not.toBeNull();
+
+    const stalePending = await prisma.cityRequest.findMany({
+
+      where: { requesterId: testUser!.id, status: "PENDING" },
+
+      select: { id: true },
+
+    });
+
+    if (stalePending.length > 0) {
+
+      const admin = await loginAgent(app, "admin@sisms.local");
+
+      for (const row of stalePending) {
+
+        await admin.post(`/api/system/city-requests/${row.id}/reject`);
+
+      }
+
+    }
+
+    const employee = await loginAgent(app, "user@sisms.local");
+
+    const first = await employee.post("/api/cities/missing-request").send({ requestedCityName: requestedName });
+
+    expect(first.status).toBe(200);
+
+    expect(first.body).toMatchObject({ requestedCityName: requestedName });
+
+    expect(first.body.resolvedCityId).toBeUndefined();
+
+
+
+    const admin = await loginAgent(app, "admin@sisms.local");
+
+    const pendingBefore = await admin.get("/api/system/city-requests");
+
+    const requestId = (pendingBefore.body as { id: number; requestedCityName: string }[]).find(
+
+      (row) => row.requestedCityName === requestedName
+
+    )?.id;
+
+    expect(requestId).toBeDefined();
+
+
+
+    const approveRes = await admin.post(`/api/system/city-requests/${requestId}/approve`);
+
+    expect(approveRes.status).toBe(201);
+
+
+
+    const second = await employee.post("/api/cities/missing-request").send({ requestedCityName: requestedName });
+
+    expect(second.status).toBe(200);
+
+    expect(second.body).toMatchObject({
+
+      resolvedCityId: approveRes.body.id,
+
+      requestedCityName: requestedName,
+
+    });
+
+    expect(second.body.id).toBeUndefined();
+
+
+
+    const pendingAfter = await admin.get("/api/system/city-requests");
+
+    const duplicate = (pendingAfter.body as { requestedCityName: string }[]).filter(
+
+      (row) => row.requestedCityName === requestedName
+
+    );
+
+    expect(duplicate).toHaveLength(0);
 
   });
 

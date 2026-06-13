@@ -21,14 +21,14 @@ import { DashboardWidget } from "./DashboardWidget";
 type SlaSummaryWidgetProps = {
   totalIncidents: number;
   slaBreaches: number;
-  averageResolutionHours: number | null;
+  averageResolutionDays: number | null;
   trend14?: DayCountRow[];
 };
 
 export function SlaSummaryWidget({
   totalIncidents,
   slaBreaches,
-  averageResolutionHours,
+  averageResolutionDays,
   trend14 = [],
 }: SlaSummaryWidgetProps) {
   const { t, i18n } = useTranslation();
@@ -84,7 +84,9 @@ export function SlaSummaryWidget({
           {t("dashboard.avgResolution")}
         </span>
         <span className="text-lg font-bold tabular-nums text-text-main">
-          {averageResolutionHours == null ? "—" : `${averageResolutionHours.toFixed(1)}h`}
+          {averageResolutionDays == null
+            ? t("common.notAvailable")
+            : t("dashboard.daysShort", { value: averageResolutionDays.toFixed(1), count: averageResolutionDays })}
         </span>
       </div>
 
@@ -100,7 +102,7 @@ export function SlaSummaryWidget({
       <div className="mt-2 rounded-xl border border-border/40 bg-bg-secondary/35 p-2 sm:p-3">
         <p className="mb-2 px-1 text-xs font-semibold text-text-muted">{t("dashboard.slaTimelineTitle")}</p>
         {hasTrend ? (
-          <div className="h-36 w-full sm:h-40">
+          <div className="h-36 w-full sm:h-40" key={`sla-trend-${i18n.language}`}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={cumulative}

@@ -1,5 +1,6 @@
 import { api } from "./axios";
 import { clearSession } from "../store/authSlice";
+import { clearSelectedCity } from "../store/citySlice";
 import type { AppDispatch } from "../store/store";
 
 export async function signOut(dispatch: AppDispatch): Promise<void> {
@@ -9,4 +10,5 @@ export async function signOut(dispatch: AppDispatch): Promise<void> {
     /* ignore */
   }
   dispatch(clearSession());
+  dispatch(clearSelectedCity());
 }

@@ -20,7 +20,7 @@ import {
 } from "../../theme/classes";
 import {
   attachmentDisplayName,
-  attachmentPublicUrl,
+  attachmentUrl,
   isImageMime,
 } from "../../utils/attachmentUrl";
 
@@ -30,14 +30,16 @@ export type IncidentAttachmentsProps = {
 };
 
 function AttachmentRow({
+  incidentId,
   row,
   onPreview,
 }: {
+  incidentId: number;
   row: IncidentAttachment;
   onPreview: (payload: { url: string; name: string }) => void;
 }) {
   const { t } = useTranslation();
-  const url = attachmentPublicUrl(row.filePath);
+  const url = attachmentUrl(incidentId, row);
   const name = attachmentDisplayName(row.filePath);
   const image = isImageMime(row.fileType);
 
@@ -122,7 +124,7 @@ export function IncidentAttachments({ incidentId, canUpload }: IncidentAttachmen
       {list.data && list.data.length > 0 ? (
         <ul className="mt-4 space-y-3">
           {list.data.map((row) => (
-            <AttachmentRow key={row.id} row={row} onPreview={setPreview} />
+            <AttachmentRow key={row.id} incidentId={incidentId} row={row} onPreview={setPreview} />
           ))}
         </ul>
       ) : null}

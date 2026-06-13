@@ -7,7 +7,13 @@ import { skipLink } from "../../theme/classes";
 export function PublicLayout() {
   const { t } = useTranslation();
   const location = useLocation();
-  const isAuthScreen = location.pathname === "/login" || location.pathname === "/register";
+  const isAuthScreen =
+    location.pathname === "/login" ||
+    location.pathname === "/register" ||
+    location.pathname.startsWith("/register/") ||
+    location.pathname === "/forgot-password" ||
+    location.pathname === "/reset-password" ||
+    location.pathname === "/verify-email";
 
   return (
     <div className="public-layout-shell relative flex min-h-screen flex-col bg-bg-main font-sans text-text-main">

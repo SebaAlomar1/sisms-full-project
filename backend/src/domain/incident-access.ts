@@ -17,8 +17,24 @@ export const VISIBLE_UNTIL_CLOSED: IncidentStatus[] = [
   "DELAYED",
 ];
 
+/** Terminal states visible in history and analytics charts. */
+export const REPORTING_TERMINAL_STATUSES: IncidentStatus[] = [
+  "CLOSED",
+  "CLOSED_WITHOUT_SOLUTION",
+  "CANCELLED_BY_CITIZEN",
+];
+
 export function activeIncidentStatusFilter(): Prisma.EnumIncidentStatusFilter {
   return { in: [...VISIBLE_UNTIL_CLOSED] };
+}
+
+/** All statuses shown on dashboards and status charts (includes cancelled/closed). */
+export function reportingIncidentStatusFilter(): Prisma.EnumIncidentStatusFilter {
+  return { in: [...VISIBLE_UNTIL_CLOSED, ...REPORTING_TERMINAL_STATUSES] };
+}
+
+export function adminReportingWhere(cityId: number): Prisma.IncidentWhereInput {
+  return { cityId, status: reportingIncidentStatusFilter() };
 }
 
 /** Approver (ADMIN role in DB → "موظف") sees every non-closed report. */

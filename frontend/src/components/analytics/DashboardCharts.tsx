@@ -26,7 +26,7 @@ import { colorForStatus } from "./statusColors";
 import { statusIconFor } from "./statusIcons";
 import { TechnicianWorkloadChart } from "./TechnicianWorkloadChart";
 
-type Scope = "admin" | "employee" | "technician";
+type Scope = "admin" | "user" | "technician";
 
 export type DashboardChartsProps = {
   scope: Scope;
@@ -65,9 +65,11 @@ export function DashboardCharts({
   const scopeLabel =
     scope === "admin"
       ? t("analytics.scopeAdmin")
-      : scope === "employee"
-        ? t("analytics.scopeEmployee")
+      : scope === "user"
+        ? t("analytics.scopeUser")
         : t("analytics.scopeTech");
+
+  const chartLocaleKey = i18n.language;
 
   const formatDay = (day: string) => {
     const d = new Date(`${day}T12:00:00Z`);
@@ -116,7 +118,7 @@ export function DashboardCharts({
             ) : null
           }
         >
-          <div className="h-[300px] w-full min-h-[260px]">
+          <div className="h-[300px] w-full min-h-[260px]" key={`pie-${chartLocaleKey}`}>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <ChartGradientDefs />
@@ -205,7 +207,7 @@ export function DashboardCharts({
             ) : null
           }
         >
-          <div className="h-[300px] w-full min-h-[260px]">
+          <div className="h-[300px] w-full min-h-[260px]" key={`line-${chartLocaleKey}`}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
                 data={trend14}

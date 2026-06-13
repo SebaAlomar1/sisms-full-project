@@ -4,6 +4,10 @@ import {
 
   adminIncidentWhere,
 
+  adminReportingWhere,
+
+  reportingIncidentStatusFilter,
+
   technicianCanAccessIncident,
 
   technicianIncidentWhere,
@@ -33,6 +37,32 @@ describe("technician incident access", () => {
     expect(where.technicianId).toBeUndefined();
 
     expect(where.OR).toBeUndefined();
+
+  });
+
+
+
+  it("reporting filter includes cancelled and closed statuses", () => {
+
+    const filter = reportingIncidentStatusFilter();
+
+    expect(filter.in).toContain("CANCELLED_BY_CITIZEN");
+
+    expect(filter.in).toContain("CLOSED");
+
+    expect(filter.in).toContain("NEW");
+
+  });
+
+
+
+  it("admin reporting scope is city-bound", () => {
+
+    const where = adminReportingWhere(3);
+
+    expect(where.cityId).toBe(3);
+
+    expect(where.status).toBeDefined();
 
   });
 

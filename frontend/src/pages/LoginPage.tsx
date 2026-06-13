@@ -3,19 +3,43 @@ import { useForm } from "react-hook-form";
 import axios from "axios";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import { LockKeyhole, UserRound } from "lucide-react";
 import { api } from "../api/axios";
 import { AuthScreenShell } from "../components/auth/AuthScreenShell";
+import { CityRequestWaitingPanel } from "../components/city/CityRequestWaitingPanel";
+import { CitySelectField } from "../components/city/CitySelectField";
 import { PublicIconField } from "../components/public/PublicUi";
+import { useMyCityRequestStatus } from "../api/hooks/useMyCityRequestStatus";
+import { type CityRow } from "../api/hooks/useCities";
 import { signOut } from "../api/authSession";
 import { useAppDispatch, useAppSelector } from "../hooks/useAppSelector";
 import { setCredentials } from "../store/authSlice";
+import { setSelectedCity, clearSelectedCity } from "../store/citySlice";
 import type { AuthUser } from "../types/auth";
-import { homePathForRole } from "../utils/authPaths";
+import {
+  applyCityAfterAuth,
+  assertCityInList,
+  citySelectionErrorMessage,
+  CitySelectionError,
+  loadCitiesForMatch,
+} from "../utils/cityAuth";
+import { formatCityAuthError } from "../utils/formatCityAuthError";
+import { homePathForUser, resolvePostLoginPath } from "../utils/authPaths";
+import { isCityNotListed } from "../constants/city";
+import { useSyncValidatedCityToForm } from "../hooks/useSyncValidatedCityToForm";
+import {
+  existingCityNoticeText,
+  findCityById,
+  findExistingCityFromFormInput,
+} from "../utils/existingCityConfirm";
+import { useSocket } from "../socket/SocketProvider";
 
-type Form = { loginIdentifier: string; password: string };
+type Form = { loginIdentifier: string; password: string; cityId: string; requestedCityName: string };
 
 function formatLoginError(e: unknown, t: (key: string, options?: Record<string, unknown>) => string): string {
+  const cityMsg = formatCityAuthError(e, t);
+  if (cityMsg) return cityMsg;
   if (axios.isAxiosError(e)) {
     if (e.code === "ERR_NETWORK" || e.message === "Network Error") return t("errors.network");
     const body = e.response?.data as { error?: { message?: string; details?: unknown } } | undefined;
@@ -23,57 +47,220 @@ function formatLoginError(e: unknown, t: (key: string, options?: Record<string, 
       return t("errors.validation", { details: JSON.stringify(body.error.details) });
     }
     if (e.response?.status === 401) return t("auth.invalidCredentials");
-    return body?.error?.message ?? e.message ?? t("errors.requestFailed");
+    const bodyMsg = body?.error?.message;
+    if (bodyMsg === "Email not verified") return t("auth.emailNotVerified");
+    return bodyMsg ?? e.message ?? t("errors.requestFailed");
   }
   if (e instanceof Error) return e.message;
   return t("errors.requestFailed");
 }
 
 export function LoginPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useAppDispatch();
+  const qc = useQueryClient();
   const sessionUser = useAppSelector((s) => s.auth.user);
   const sessionStatus = useAppSelector((s) => s.auth.status);
   const [error, setError] = useState<string | null>(null);
+  const [cityValidationActive, setCityValidationActive] = useState(false);
+  const [existingCityNotice, setExistingCityNotice] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const rejectedNotice = (location.state as { cityRejected?: boolean } | null)?.cityRejected;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const loginInFlightRef = useRef(false);
-  const { register, getValues, trigger } = useForm<Form>({
-    defaultValues: { loginIdentifier: "", password: "" },
+  const existingCityConfirmPendingRef = useRef(false);
+  const postAuthUserRef = useRef<AuthUser | null>(null);
+  const { register, getValues, trigger, setValue, watch } = useForm<Form>({
+    defaultValues: {
+      loginIdentifier: "",
+      password: "",
+      cityId: "",
+      requestedCityName: "",
+    },
   });
 
-  const resolvePostLoginPath = useCallback(
-    (role: AuthUser["role"]) => {
+  useSyncValidatedCityToForm(setValue, getValues);
+
+  const isPendingCitizen =
+    sessionStatus === "authenticated" && Boolean(sessionUser) && sessionUser!.role !== "ADMIN";
+
+  const cityStatus = useMyCityRequestStatus({
+    enabled: isPendingCitizen,
+    refetchInterval: isPendingCitizen ? 12_000 : false,
+  });
+
+  const showWaitingPanel = isPendingCitizen && cityStatus.data?.status === "pending";
+  const showWaitingLoading = isPendingCitizen && cityStatus.isLoading && !cityStatus.data;
+
+  const { socket, connected } = useSocket();
+
+  useEffect(() => {
+    if (!isPendingCitizen || !socket || !connected) return;
+
+    const refresh = () => void qc.invalidateQueries({ queryKey: ["myCityRequestStatus"] });
+
+    socket.on("city-request:approved", refresh);
+    socket.on("city-request:rejected", refresh);
+
+    return () => {
+      socket.off("city-request:approved", refresh);
+      socket.off("city-request:rejected", refresh);
+    };
+  }, [isPendingCitizen, socket, connected, qc]);
+
+  useEffect(() => {
+    if (!sessionUser || !isPendingCitizen || cityStatus.isLoading || !cityStatus.data) return;
+
+    if (cityStatus.data.status === "approved" && cityStatus.data.createdCityId) {
+      dispatch(setSelectedCity(cityStatus.data.createdCityId));
+      void qc.invalidateQueries({ queryKey: ["cities"] });
+      navigate(homePathForUser(sessionUser), { replace: true });
+      return;
+    }
+
+    if (cityStatus.data.status === "rejected") {
+      void signOut(dispatch);
+      navigate("/login", { replace: true, state: { cityRejected: true } });
+    }
+  }, [cityStatus.data, cityStatus.isLoading, dispatch, navigate, qc, sessionUser, isPendingCitizen]);
+
+  const postLoginPath = useCallback(
+    (authUser: AuthUser) => {
       const from = (location.state as { from?: string } | null)?.from;
-      const safeFrom = from && from.startsWith("/") && !from.startsWith("//") ? from : null;
-      const roleHome = homePathForRole(role);
-      return safeFrom && safeFrom !== "/login" && safeFrom !== "/register" ? safeFrom : roleHome;
+      return resolvePostLoginPath(authUser, from);
     },
     [location.state]
   );
 
+  const clearExistingCityConfirm = useCallback(() => {
+    existingCityConfirmPendingRef.current = false;
+    postAuthUserRef.current = null;
+    setExistingCityNotice(null);
+  }, []);
+
+  const promptExistingCityConfirm = useCallback(
+    (matched: CityRow) => {
+      setValue("cityId", String(matched.id), { shouldValidate: true, shouldDirty: true });
+      setValue("requestedCityName", "");
+      setCityValidationActive(false);
+      setExistingCityNotice(existingCityNoticeText(matched, i18n.language, t));
+      existingCityConfirmPendingRef.current = true;
+    },
+    [i18n.language, setValue, t]
+  );
+
   const runLogin = useCallback(async () => {
     if (loginInFlightRef.current || isSubmitting) return;
+    const values = getValues();
+    if (!values.cityId?.trim()) {
+      setCityValidationActive(true);
+      void trigger(["loginIdentifier", "password"]);
+      return;
+    }
+    setCityValidationActive(false);
     const valid = await trigger();
     if (!valid) return;
 
-    const values = getValues();
+    if (isCityNotListed(values.cityId) && !values.requestedCityName?.trim()) {
+      setError(t("city.requestedCityRequired"));
+      return;
+    }
+
     loginInFlightRef.current = true;
     setIsSubmitting(true);
     setError(null);
+    setCityValidationActive(false);
     setSuccessMessage(null);
 
     try {
+      if (existingCityConfirmPendingRef.current) {
+        existingCityConfirmPendingRef.current = false;
+        setExistingCityNotice(null);
+
+        if (postAuthUserRef.current) {
+          const user = postAuthUserRef.current;
+          postAuthUserRef.current = null;
+          const sessionCityId = Number(getValues().cityId);
+          dispatch(setSelectedCity(sessionCityId));
+          setSuccessMessage(t("auth.loginSuccess"));
+          const target = postLoginPath(user);
+          window.setTimeout(() => {
+            navigate(target, { replace: true });
+            loginInFlightRef.current = false;
+            setIsSubmitting(false);
+          }, 400);
+          return;
+        }
+      }
+
+      const values = getValues();
+      const matched = await findExistingCityFromFormInput(
+        qc,
+        values.cityId,
+        values.requestedCityName
+      );
+
+      if (matched) {
+        promptExistingCityConfirm(matched);
+        loginInFlightRef.current = false;
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (!isCityNotListed(values.cityId)) {
+        const cities = await loadCitiesForMatch();
+        try {
+          assertCityInList(values.cityId, cities);
+        } catch (e) {
+          if (e instanceof CitySelectionError) {
+            setError(citySelectionErrorMessage(e.issue, t));
+            setValue("cityId", "");
+            dispatch(clearSelectedCity());
+            loginInFlightRef.current = false;
+            setIsSubmitting(false);
+            return;
+          }
+          throw e;
+        }
+      }
+
       const { data } = await api.post<{ user: AuthUser }>(
         "/api/auth/login",
         { email: values.loginIdentifier.trim(), password: values.password },
         { headers: { Accept: "application/json", "Content-Type": "application/json" } }
       );
       dispatch(setCredentials({ user: data.user }));
+      const cityResult = await applyCityAfterAuth(values.cityId, values.requestedCityName);
+      if (cityResult.pending) {
+        void qc.invalidateQueries({ queryKey: ["myCityRequestStatus"] });
+        navigate("/login", { replace: true });
+        loginInFlightRef.current = false;
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (cityResult.matchedExisting) {
+        postAuthUserRef.current = data.user;
+        const matchedCity =
+          (await findCityById(qc, cityResult.sessionCityId)) ??
+          ({ id: cityResult.sessionCityId, nameAr: "", nameEn: "", code: "", sortOrder: 0 } as CityRow);
+        if (matchedCity.nameAr || matchedCity.nameEn) {
+          promptExistingCityConfirm(matchedCity);
+        } else {
+          setValue("cityId", String(cityResult.sessionCityId));
+          setExistingCityNotice(t("city.alreadyExistsSelected", { name: values.requestedCityName.trim() }));
+          existingCityConfirmPendingRef.current = true;
+        }
+        loginInFlightRef.current = false;
+        setIsSubmitting(false);
+        return;
+      }
+
+      dispatch(setSelectedCity(cityResult.sessionCityId));
       setSuccessMessage(t("auth.loginSuccess"));
-      const target = resolvePostLoginPath(data.user.role);
+      const target = postLoginPath(data.user);
       window.setTimeout(() => {
         navigate(target, { replace: true });
         loginInFlightRef.current = false;
@@ -84,17 +271,43 @@ export function LoginPage() {
       loginInFlightRef.current = false;
       setIsSubmitting(false);
     }
-  }, [dispatch, getValues, isSubmitting, navigate, resolvePostLoginPath, t, trigger]);
-
-  useEffect(() => {
-    if (sessionStatus === "unknown") return;
-    if (!sessionUser?.role) return;
-    if (loginInFlightRef.current || isSubmitting) return;
-    navigate(resolvePostLoginPath(sessionUser.role), { replace: true });
-  }, [sessionStatus, sessionUser?.role, isSubmitting, navigate, resolvePostLoginPath]);
+  }, [
+    dispatch,
+    getValues,
+    isSubmitting,
+    navigate,
+    postLoginPath,
+    promptExistingCityConfirm,
+    qc,
+    setValue,
+    t,
+    trigger,
+  ]);
 
   const emailReg = register("loginIdentifier", { required: true });
   const passwordReg = register("password", { required: true });
+  register("cityId");
+  const requestedCityReg = register("requestedCityName", {
+    validate: (value, formValues) => {
+      if (isCityNotListed(formValues.cityId) && !value?.trim()) {
+        return t("city.requestedCityRequired");
+      }
+      return true;
+    },
+  });
+  const cityId = watch("cityId") ?? "";
+
+  if (showWaitingLoading || showWaitingPanel) {
+    return (
+      <AuthScreenShell title={t("cityRequestWaiting.title")} variant="login">
+        {showWaitingLoading ? (
+          <p className="text-sm text-text-muted">{t("cityRequestWaiting.loading")}</p>
+        ) : (
+          <CityRequestWaitingPanel requestedCityName={cityStatus.data?.requestedCityName ?? ""} />
+        )}
+      </AuthScreenShell>
+    );
+  }
 
   return (
     <AuthScreenShell ariaBusy={isSubmitting} title={t("auth.loginTitle")} variant="login">
@@ -153,6 +366,27 @@ export function LoginPage() {
           onChange={passwordReg.onChange}
         />
 
+        <CitySelectField
+          id="login-city"
+          hint={t("city.loginHint")}
+          cityId={cityId}
+          showValidation={cityValidationActive}
+          existingCityNotice={existingCityNotice}
+          onCityChange={(v) => {
+            setValue("cityId", v, { shouldValidate: true, shouldDirty: true });
+            if (v.trim()) {
+              setCityValidationActive(false);
+            } else {
+              dispatch(clearSelectedCity());
+            }
+            clearExistingCityConfirm();
+          }}
+          requestedCityRegister={requestedCityReg}
+        />
+
+        {rejectedNotice ? (
+          <p className="portal-alert portal-alert--error">{t("city.requestRejected")}</p>
+        ) : null}
         {error ? <p className="portal-alert portal-alert--error">{error}</p> : null}
         {successMessage ? <p className="portal-alert portal-alert--success">{successMessage}</p> : null}
 
@@ -164,7 +398,11 @@ export function LoginPage() {
       <p className="portal-auth-footer">
         {t("auth.needAccount")}{" "}
         <Link className="portal-auth-link" to="/register">
-          {t("auth.registerEmployee")}
+          {t("auth.createAccountLink")}
+        </Link>
+        {" · "}
+        <Link className="portal-auth-link" to="/forgot-password">
+          {t("auth.forgotPasswordLink")}
         </Link>
       </p>
     </AuthScreenShell>

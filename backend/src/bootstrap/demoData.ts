@@ -179,18 +179,21 @@ async function ensureKbArticles(): Promise<void> {
 }
 
 async function ensureSlaPolicy(): Promise<void> {
-  const existing = await prisma.slaPolicy.findFirst();
-  if (existing) return;
-  await prisma.slaPolicy.create({
-    data: {
-      id: 1,
-      hoursHigh: 24,
-      hoursMedium: 72,
-      hoursLow: 168,
-      maxEscalationLevels: 3,
-      cooldownHours: 24,
-    },
-  });
+  const cities = await prisma.city.findMany({ select: { id: true } });
+  if (cities.length === 0) return;
+  for (const city of cities) {
+    await prisma.slaPolicy.upsert({
+      where: { cityId: city.id },
+      create: {
+        cityId: city.id,
+        highPriorityDays: 2,
+        mediumPriorityDays: 3,
+        lowPriorityDays: 7,
+        waitPeriodDays: 1,
+      },
+      update: {},
+    });
+  }
 }
 
 /**

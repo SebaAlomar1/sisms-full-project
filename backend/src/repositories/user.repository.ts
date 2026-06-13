@@ -1,4 +1,5 @@
 import type { Prisma, Role, User } from "@prisma/client";
+import { STAFF_APPROVER_EMAIL } from "../domain/admin-zones.js";
 import { prisma } from "../lib/prisma.js";
 
 export class UserRepository {
@@ -50,6 +51,27 @@ export class UserRepository {
     });
   }
 
+  async setCityIdIfUnset(userId: string, cityId: number): Promise<void> {
+    await prisma.user.updateMany({
+      where: { id: userId, cityId: null },
+      data: { cityId },
+    });
+  }
+
+  async markEmailVerified(userId: string): Promise<void> {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { emailVerifiedAt: new Date() },
+    });
+  }
+
+  async updatePassword(userId: string, passwordHash: string): Promise<void> {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+  }
+
   async listIdsByRole(role: Role): Promise<string[]> {
     const rows = await prisma.user.findMany({
       where: { role },
@@ -58,9 +80,19 @@ export class UserRepository {
     return rows.map((r) => r.id);
   }
 
+  /** System admins only — excludes staff approver at /employee. */
+  async listSystemAdminIds(): Promise<string[]> {
+    const rows = await prisma.user.findMany({
+      where: { role: "ADMIN", NOT: { email: STAFF_APPROVER_EMAIL } },
+      select: { id: true },
+    });
+    return rows.map((r) => r.id);
+  }
+
   async deleteById(id: string): Promise<void> {
     await prisma.$transaction(async (tx) => {
       await tx.notification.deleteMany({ where: { userId: id } });
+      await tx.authToken.deleteMany({ where: { userId: id } });
       await tx.comment.deleteMany({ where: { userId: id } });
       await tx.auditLog.deleteMany({ where: { actorId: id } });
       await tx.knowledgeBase.deleteMany({ where: { authorId: id } });

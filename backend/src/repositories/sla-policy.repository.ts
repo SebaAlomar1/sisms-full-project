@@ -1,58 +1,57 @@
 import type { IncidentPriority } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 
-const SINGLETON_ID = 1;
-
 export type SlaPolicyRecord = {
   id: number;
-  hoursHigh: number;
-  hoursMedium: number;
-  hoursLow: number;
-  maxEscalationLevels: number;
-  cooldownHours: number;
+  cityId: number;
+  highPriorityDays: number;
+  mediumPriorityDays: number;
+  lowPriorityDays: number;
+  waitPeriodDays: number;
   updatedAt: Date;
 };
 
+const DEFAULTS = {
+  highPriorityDays: 2,
+  mediumPriorityDays: 3,
+  lowPriorityDays: 7,
+  waitPeriodDays: 1,
+} as const;
+
 export class SlaPolicyRepository {
-  async getOrCreate(): Promise<SlaPolicyRecord> {
-    const existing = await prisma.slaPolicy.findUnique({ where: { id: SINGLETON_ID } });
+  async getOrCreate(cityId: number): Promise<SlaPolicyRecord> {
+    const existing = await prisma.slaPolicy.findUnique({ where: { cityId } });
     if (existing) return existing;
     return prisma.slaPolicy.create({
-      data: {
-        id: SINGLETON_ID,
-        hoursHigh: 24,
-        hoursMedium: 72,
-        hoursLow: 168,
-        maxEscalationLevels: 3,
-        cooldownHours: 24,
-      },
+      data: { cityId, ...DEFAULTS },
     });
   }
 
-  async update(data: {
-    hoursHigh: number;
-    hoursMedium: number;
-    hoursLow: number;
-    maxEscalationLevels: number;
-    cooldownHours: number;
-  }): Promise<SlaPolicyRecord> {
+  async update(
+    cityId: number,
+    data: {
+      highPriorityDays: number;
+      mediumPriorityDays: number;
+      lowPriorityDays: number;
+    }
+  ): Promise<SlaPolicyRecord> {
     return prisma.slaPolicy.upsert({
-      where: { id: SINGLETON_ID },
-      create: { id: SINGLETON_ID, ...data },
+      where: { cityId },
+      create: { cityId, ...DEFAULTS, ...data },
       update: data,
     });
   }
 
-  hoursForPriority(policy: SlaPolicyRecord, priority: IncidentPriority): number {
+  daysForPriority(policy: SlaPolicyRecord, priority: IncidentPriority): number {
     switch (priority) {
       case "HIGH":
-        return policy.hoursHigh;
+        return policy.highPriorityDays;
       case "MEDIUM":
-        return policy.hoursMedium;
+        return policy.mediumPriorityDays;
       case "LOW":
-        return policy.hoursLow;
+        return policy.lowPriorityDays;
       default:
-        return policy.hoursMedium;
+        return policy.mediumPriorityDays;
     }
   }
 }

@@ -3,78 +3,73 @@ import { AppError } from "../errors/AppError.js";
 import { SlaPolicyRepository, type SlaPolicyRecord } from "../repositories/sla-policy.repository.js";
 
 export type SlaPolicyDto = {
-  hoursHigh: number;
-  hoursMedium: number;
-  hoursLow: number;
-  maxEscalationLevels: number;
-  cooldownHours: number;
+  cityId: number;
+  highPriorityDays: number;
+  mediumPriorityDays: number;
+  lowPriorityDays: number;
   updatedAt: string;
 };
 
 export class SlaPolicyService {
-  private cache: SlaPolicyRecord | null = null;
-  private cacheAt = 0;
+  private cache = new Map<number, { policy: SlaPolicyRecord; at: number }>();
   private readonly cacheTtlMs = 30_000;
 
   constructor(private readonly repo: SlaPolicyRepository) {}
 
-  async getPolicy(): Promise<SlaPolicyRecord> {
+  async getPolicy(cityId: number): Promise<SlaPolicyRecord> {
     const now = Date.now();
-    if (this.cache && now - this.cacheAt < this.cacheTtlMs) {
-      return this.cache;
+    const hit = this.cache.get(cityId);
+    if (hit && now - hit.at < this.cacheTtlMs) {
+      return hit.policy;
     }
-    const policy = await this.repo.getOrCreate();
-    this.cache = policy;
-    this.cacheAt = now;
+    const policy = await this.repo.getOrCreate(cityId);
+    this.cache.set(cityId, { policy, at: now });
     return policy;
   }
 
-  invalidateCache(): void {
-    this.cache = null;
-    this.cacheAt = 0;
+  invalidateCache(cityId?: number): void {
+    if (cityId != null) {
+      this.cache.delete(cityId);
+      return;
+    }
+    this.cache.clear();
   }
 
-  async getDto(): Promise<SlaPolicyDto> {
-    const p = await this.getPolicy();
+  async ensureForCity(cityId: number): Promise<SlaPolicyRecord> {
+    return this.getPolicy(cityId);
+  }
+
+  async getDto(cityId: number): Promise<SlaPolicyDto> {
+    const p = await this.getPolicy(cityId);
     return toDto(p);
   }
 
-  async update(input: Omit<SlaPolicyDto, "updatedAt">): Promise<SlaPolicyDto> {
-    if (input.hoursHigh < 1 || input.hoursMedium < 1 || input.hoursLow < 1) {
-      throw new AppError(400, "Resolution hours must be at least 1");
+  async update(cityId: number, input: Omit<SlaPolicyDto, "updatedAt" | "cityId">): Promise<SlaPolicyDto> {
+    if (input.highPriorityDays < 1 || input.mediumPriorityDays < 1 || input.lowPriorityDays < 1) {
+      throw new AppError(400, "Resolution days must be at least 1");
     }
-    if (input.maxEscalationLevels < 1 || input.maxEscalationLevels > 10) {
-      throw new AppError(400, "maxEscalationLevels must be between 1 and 10");
-    }
-    if (input.cooldownHours < 1 || input.cooldownHours > 168) {
-      throw new AppError(400, "cooldownHours must be between 1 and 168");
-    }
-    const updated = await this.repo.update(input);
-    this.invalidateCache();
+    const updated = await this.repo.update(cityId, input);
+    this.invalidateCache(cityId);
     return toDto(updated);
   }
 
-  async hoursForPriority(priority: IncidentPriority): Promise<number> {
-    const policy = await this.getPolicy();
-    return this.repo.hoursForPriority(policy, priority);
+  async daysForPriority(cityId: number, priority: IncidentPriority): Promise<number> {
+    const policy = await this.getPolicy(cityId);
+    return this.repo.daysForPriority(policy, priority);
   }
 
-  async escalationConfig(): Promise<{ maxEscalationLevel: number; cooldownHours: number }> {
-    const policy = await this.getPolicy();
-    return {
-      maxEscalationLevel: policy.maxEscalationLevels,
-      cooldownHours: policy.cooldownHours,
-    };
+  async waitPeriodDays(cityId: number): Promise<number> {
+    const policy = await this.getPolicy(cityId);
+    return policy.waitPeriodDays;
   }
 }
 
 function toDto(p: SlaPolicyRecord): SlaPolicyDto {
   return {
-    hoursHigh: p.hoursHigh,
-    hoursMedium: p.hoursMedium,
-    hoursLow: p.hoursLow,
-    maxEscalationLevels: p.maxEscalationLevels,
-    cooldownHours: p.cooldownHours,
+    cityId: p.cityId,
+    highPriorityDays: p.highPriorityDays,
+    mediumPriorityDays: p.mediumPriorityDays,
+    lowPriorityDays: p.lowPriorityDays,
     updatedAt: p.updatedAt.toISOString(),
   };
 }

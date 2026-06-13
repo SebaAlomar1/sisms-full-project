@@ -6,6 +6,7 @@ export type IncidentsListFilters = {
   priority?: string;
   categoryId?: number;
   sort?: "newest" | "oldest" | "priority";
+  cityId?: number;
 };
 
 export type IncidentsPagedParams = IncidentsListFilters & {
@@ -32,13 +33,16 @@ export function useIncidents(filters?: IncidentsListFilters) {
 }
 
 /** Recent incidents for dashboard widgets. */
-export function useIncidentsRecent<T = unknown>(limit = 8) {
+export function useIncidentsRecent<T = unknown>(limit = 8, cityId: number | null = null) {
   return useQuery({
-    queryKey: ["incidents", "recent", limit],
+    queryKey: ["incidents", "recent", limit, cityId],
     queryFn: async () => {
-      const { data } = await api.get<T[]>("/api/incidents/recent", { params: { limit } });
+      const { data } = await api.get<T[]>("/api/incidents/recent", {
+        params: { limit, ...(cityId != null ? { cityId } : {}) },
+      });
       return data;
     },
+    enabled: cityId != null,
   });
 }
 
@@ -102,11 +106,17 @@ export function useCreateIncident() {
       title: string;
       description: string;
       location: string;
+      cityId: number;
     }) => {
       const { data } = await api.post("/api/incidents", payload);
       return data;
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["incidents"] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["incidents"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      void qc.invalidateQueries({ queryKey: ["slaStats"] });
+    },
   });
 }
 
@@ -135,6 +145,26 @@ export function useUpdateIncidentStatus(id: number) {
       void qc.invalidateQueries({ queryKey: ["incident", id] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
       void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      void qc.invalidateQueries({ queryKey: ["slaStats"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard", "department-performance"] });
+    },
+  });
+}
+
+export function useUpdateIncidentPriority(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { priority: string }) => {
+      const { data } = await api.patch(`/api/incidents/${id}/priority`, payload);
+      return data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["incidents"] });
+      void qc.invalidateQueries({ queryKey: ["incident", id] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      void qc.invalidateQueries({ queryKey: ["slaStats"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard", "department-performance"] });
     },
   });
 }
@@ -151,6 +181,25 @@ export function useAssignIncident(id: number) {
       void qc.invalidateQueries({ queryKey: ["incident", id] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
       void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      void qc.invalidateQueries({ queryKey: ["slaStats"] });
+    },
+  });
+}
+
+export function useCancelIncident(id: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload?: { cancelReason?: string }) => {
+      const { data } = await api.post(`/api/incidents/${id}/cancel`, payload ?? {});
+      return data;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["incidents"] });
+      void qc.invalidateQueries({ queryKey: ["incident", id] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+      void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      void qc.invalidateQueries({ queryKey: ["slaStats"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard", "department-performance"] });
     },
   });
 }
@@ -167,6 +216,8 @@ export function useApproveIncident(id: number) {
       void qc.invalidateQueries({ queryKey: ["incident", id] });
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
       void qc.invalidateQueries({ queryKey: ["dashboardSummary"] });
+      void qc.invalidateQueries({ queryKey: ["slaStats"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard", "department-performance"] });
     },
   });
 }

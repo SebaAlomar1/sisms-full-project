@@ -1,6 +1,6 @@
 /** Mirrors backend incident-status-machine allowedTransitions. */
 export const ALLOWED_TRANSITIONS: Record<string, string[]> = {
-  NEW: ["IN_PROGRESS", "PENDING_ROUTING"],
+  NEW: ["IN_PROGRESS", "PENDING_ROUTING", "CANCELLED_BY_CITIZEN"],
   IN_PROGRESS: [
     "NEEDS_INFO",
     "IN_EXECUTION",

@@ -11,67 +11,31 @@ import {
   YAxis,
 } from "recharts";
 import { BarChart3 } from "lucide-react";
+import { useMonthlyIncidentsOverview } from "../../api/hooks/useSystem";
+import type { MonthOverviewRow } from "../../types/dashboard";
 import { ChartGradientDefs } from "../analytics/ChartGradients";
 import { ChartInsight } from "../analytics/ChartInsight";
 import { ChartTooltip } from "../analytics/ChartTooltip";
 import { CHART_GRADIENT_IDS, CHART_LAYOUT, useChartTheme } from "../analytics/chartTheme";
+import { Skeleton } from "../ui/Skeleton";
 import {
   ALL_MONTHS,
   CHART_YEAR_OPTIONS,
   ChartPeriodFilter,
-  MONTH_KEYS,
   defaultChartYear,
   type MonthFilter,
 } from "./ChartPeriodFilter";
 import { DashboardWidget } from "./DashboardWidget";
 
-type IncidentRow = {
-  status: string;
-  createdAt: string;
-  resolvedAt?: string | null;
-};
-
-type MonthBucket = {
-  key: string;
-  monthIndex: number;
-  reported: number;
-  resolved: number;
-};
-
-const RESOLVED_STATUSES = new Set([
-  "RESOLVED",
-  "COMPLETED",
-  "CLOSED",
-  "CLOSED_WITHOUT_SOLUTION",
-]);
-
-function aggregateByMonth(rows: IncidentRow[], year: number): MonthBucket[] {
-  return MONTH_KEYS.map((key, monthIndex) => {
-    const bucket: MonthBucket = { key, monthIndex, reported: 0, resolved: 0 };
-    for (const row of rows) {
-      const created = new Date(row.createdAt);
-      if (created.getFullYear() === year && created.getMonth() === monthIndex) {
-        bucket.reported += 1;
-      }
-      if (row.resolvedAt && RESOLVED_STATUSES.has(row.status)) {
-        const resolved = new Date(row.resolvedAt);
-        if (resolved.getFullYear() === year && resolved.getMonth() === monthIndex) {
-          bucket.resolved += 1;
-        }
-      }
-    }
-    return bucket;
-  });
-}
-
-export function IncidentsOverviewChart({ incidents }: { incidents: IncidentRow[] }) {
+export function IncidentsOverviewChart({ cityId }: { cityId: number | null }) {
   const { t, i18n } = useTranslation();
   const theme = useChartTheme();
   const [year, setYear] = useState(defaultChartYear);
   const [month, setMonth] = useState<MonthFilter>(ALL_MONTHS);
-  const [picked, setPicked] = useState<MonthBucket | null>(null);
+  const [picked, setPicked] = useState<MonthOverviewRow | null>(null);
 
-  const allMonths = useMemo(() => aggregateByMonth(incidents, year), [incidents, year]);
+  const monthlyQuery = useMonthlyIncidentsOverview(year, cityId);
+  const allMonths = (monthlyQuery.data ?? []) as MonthOverviewRow[];
 
   const chartData = useMemo(
     () => (month === ALL_MONTHS ? allMonths : allMonths.filter((m) => m.key === month)),
@@ -136,104 +100,120 @@ export function IncidentsOverviewChart({ incidents }: { incidents: IncidentRow[]
         </span>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-border/60 bg-surface/80 px-4 py-3 shadow-sm">
-          <p className="text-xs font-medium text-text-muted">{t("dashboard.periodReportedTotal")}</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-text-main">{totals.reported}</p>
+      {monthlyQuery.isLoading || cityId == null ? (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="h-20 rounded-xl" />
+            <Skeleton className="col-span-2 h-20 rounded-xl sm:col-span-1" />
+          </div>
+          <Skeleton className="h-[320px] rounded-xl" />
         </div>
-        <div className="rounded-xl border border-border/60 bg-surface/80 px-4 py-3 shadow-sm">
-          <p className="text-xs font-medium text-text-muted">{t("dashboard.periodResolvedTotal")}</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-primary">{totals.resolved}</p>
-        </div>
-        <div className="col-span-2 rounded-xl border border-border/60 bg-primary/5 px-4 py-3 shadow-sm sm:col-span-1">
-          <p className="text-xs font-medium text-text-muted">{t("dashboard.periodShown")}</p>
-          <p className="mt-1 text-sm font-semibold text-text-main">
-            {isSingleMonth ? monthLabel(month) : t("dashboard.allMonths")} · {year}
-          </p>
-        </div>
-      </div>
-
-      {picked ? (
-        <ChartInsight
-          title={monthLabel(picked.key)}
-          value={`${picked.reported} / ${picked.resolved}`}
-          detail={t("dashboard.monthClickDetail")}
-          onClear={() => setPicked(null)}
-        />
-      ) : null}
-
-      {hasData ? (
-        <div
-          className="w-full rounded-xl border border-border/40 bg-bg-secondary/35 p-2 sm:p-4"
-          style={{ height: chartHeight }}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={chartData}
-              barGap={isSingleMonth ? 12 : 4}
-              barCategoryGap={isSingleMonth ? "36%" : "18%"}
-              margin={{ ...CHART_LAYOUT.margins, bottom: isSingleMonth ? 20 : 28 }}
-            >
-              <ChartGradientDefs />
-              <CartesianGrid strokeDasharray={CHART_LAYOUT.gridDash} vertical={false} stroke={theme.grid} />
-              <XAxis
-                dataKey="key"
-                tickFormatter={(key) => {
-                  const row = chartData.find((m) => m.key === key);
-                  return row ? monthShortLabel(row.monthIndex) : monthLabel(String(key));
-                }}
-                axisLine={false}
-                tickLine={false}
-                tick={{ ...theme.axisTick, fontSize: isSingleMonth ? 13 : 11 }}
-                interval={0}
-              />
-              <YAxis
-                allowDecimals={false}
-                axisLine={false}
-                tickLine={false}
-                tick={theme.axisTick}
-                width={40}
-              />
-              <Tooltip
-                cursor={{ fill: theme.cursorFill }}
-                content={
-                  <ChartTooltip
-                    formatValue={(v) => String(v)}
-                    formatName={(name) => String(name)}
-                  />
-                }
-                labelFormatter={(label) => monthLabel(String(label))}
-              />
-              <Legend wrapperStyle={{ fontSize: 12, paddingTop: 4 }} iconType="square" />
-              <Bar
-                dataKey="reported"
-                name={t("dashboard.reported")}
-                fill={`url(#${CHART_GRADIENT_IDS.reported})`}
-                radius={[CHART_LAYOUT.barRadius, CHART_LAYOUT.barRadius, 0, 0]}
-                filter={theme.shadowFilter}
-                maxBarSize={isSingleMonth ? 72 : 28}
-                onClick={(item) => {
-                  const row = (item as { payload?: MonthBucket }).payload;
-                  if (row) setPicked(row);
-                }}
-              />
-              <Bar
-                dataKey="resolved"
-                name={t("dashboard.resolved")}
-                fill={`url(#${CHART_GRADIENT_IDS.resolved})`}
-                radius={[CHART_LAYOUT.barRadius, CHART_LAYOUT.barRadius, 0, 0]}
-                filter={theme.shadowFilter}
-                maxBarSize={isSingleMonth ? 72 : 28}
-                onClick={(item) => {
-                  const row = (item as { payload?: MonthBucket }).payload;
-                  if (row) setPicked(row);
-                }}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+      ) : monthlyQuery.isError ? (
+        <p className="py-10 text-center text-sm text-danger">{t("errors.requestFailed")}</p>
       ) : (
-        <p className="py-10 text-center text-sm text-text-muted">{t("dashboard.incidentsOverviewEmpty")}</p>
+        <>
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="rounded-xl border border-border/60 bg-surface/80 px-4 py-3 shadow-sm">
+              <p className="text-xs font-medium text-text-muted">{t("dashboard.periodReportedTotal")}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-text-main">{totals.reported}</p>
+            </div>
+            <div className="rounded-xl border border-border/60 bg-surface/80 px-4 py-3 shadow-sm">
+              <p className="text-xs font-medium text-text-muted">{t("dashboard.periodResolvedTotal")}</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums text-primary">{totals.resolved}</p>
+            </div>
+            <div className="col-span-2 rounded-xl border border-border/60 bg-primary/5 px-4 py-3 shadow-sm sm:col-span-1">
+              <p className="text-xs font-medium text-text-muted">{t("dashboard.periodShown")}</p>
+              <p className="mt-1 text-sm font-semibold text-text-main">
+                {isSingleMonth ? monthLabel(month) : t("dashboard.allMonths")} · {year}
+              </p>
+            </div>
+          </div>
+
+          {picked ? (
+            <ChartInsight
+              title={monthLabel(picked.key)}
+              value={`${picked.reported} / ${picked.resolved}`}
+              detail={t("dashboard.monthClickDetail")}
+              onClear={() => setPicked(null)}
+            />
+          ) : null}
+
+          {hasData ? (
+            <div
+              className="w-full rounded-xl border border-border/40 bg-bg-secondary/35 p-2 sm:p-4"
+              style={{ height: chartHeight }}
+              key={`overview-${i18n.language}-${year}`}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={chartData}
+                  barGap={isSingleMonth ? 12 : 4}
+                  barCategoryGap={isSingleMonth ? "36%" : "18%"}
+                  margin={{ ...CHART_LAYOUT.margins, bottom: isSingleMonth ? 20 : 28 }}
+                >
+                  <ChartGradientDefs />
+                  <CartesianGrid strokeDasharray={CHART_LAYOUT.gridDash} vertical={false} stroke={theme.grid} />
+                  <XAxis
+                    dataKey="key"
+                    tickFormatter={(key) => {
+                      const row = chartData.find((m) => m.key === key);
+                      return row ? monthShortLabel(row.monthIndex) : monthLabel(String(key));
+                    }}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ ...theme.axisTick, fontSize: isSingleMonth ? 13 : 11 }}
+                    interval={0}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={theme.axisTick}
+                    width={40}
+                  />
+                  <Tooltip
+                    cursor={{ fill: theme.cursorFill }}
+                    content={
+                      <ChartTooltip
+                        formatValue={(v) => String(v)}
+                        formatName={(name) => String(name)}
+                      />
+                    }
+                    labelFormatter={(label) => monthLabel(String(label))}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12, paddingTop: 4 }} iconType="square" />
+                  <Bar
+                    dataKey="reported"
+                    name={t("dashboard.reported")}
+                    fill={`url(#${CHART_GRADIENT_IDS.reported})`}
+                    radius={[CHART_LAYOUT.barRadius, CHART_LAYOUT.barRadius, 0, 0]}
+                    filter={theme.shadowFilter}
+                    maxBarSize={isSingleMonth ? 72 : 28}
+                    onClick={(item) => {
+                      const row = (item as { payload?: MonthOverviewRow }).payload;
+                      if (row) setPicked(row);
+                    }}
+                  />
+                  <Bar
+                    dataKey="resolved"
+                    name={t("dashboard.resolved")}
+                    fill={`url(#${CHART_GRADIENT_IDS.resolved})`}
+                    radius={[CHART_LAYOUT.barRadius, CHART_LAYOUT.barRadius, 0, 0]}
+                    filter={theme.shadowFilter}
+                    maxBarSize={isSingleMonth ? 72 : 28}
+                    onClick={(item) => {
+                      const row = (item as { payload?: MonthOverviewRow }).payload;
+                      if (row) setPicked(row);
+                    }}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="py-10 text-center text-sm text-text-muted">{t("dashboard.incidentsOverviewEmpty")}</p>
+          )}
+        </>
       )}
     </DashboardWidget>
   );

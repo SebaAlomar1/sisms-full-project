@@ -26,7 +26,10 @@ describe("Public-emergency workflow: pending → approved → closed", () => {
   it("citizen submits, approver forwards, agency closes; row hidden from active admin queue after close", async () => {
     const citizen = await prisma.user.findUnique({ where: { email: "user@sisms.local" } });
     const approver = await prisma.user.findUnique({ where: { email: "employee@sisms.local" } });
-    const electricityDept = await prisma.serviceDepartment.findUnique({ where: { code: "ELECTRICITY" } });
+    const damascus = await prisma.city.findFirst({ where: { code: "DAMASCUS" } });
+    const electricityDept = await prisma.serviceDepartment.findFirst({
+      where: { code: "ELECTRICITY", cityId: damascus!.id },
+    });
     const agency = await prisma.user.findUnique({ where: { email: "agency-electricity@sisms.local" } });
     const category = await prisma.category.findFirst();
 
@@ -49,6 +52,7 @@ describe("Public-emergency workflow: pending → approved → closed", () => {
         title: `Power outage test ${Date.now()}`,
         description: "Power has been out in the neighbourhood for over an hour.",
         location: "District 7",
+        cityId: damascus!.id,
       });
     expect(createRes.status).toBe(201);
     const incidentId = createRes.body.incident.id as number;

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ImagePlus, Send, X } from "lucide-react";
 import { useCreateIncident } from "../../api/hooks/useIncidents";
 import { uploadIncidentAttachment } from "../../api/hooks/useAttachments";
+import { useAppSelector } from "../../hooks/useAppSelector";
 import { Button, MapBlock } from "../../components/ui";
 import { Input } from "../../components/ui/Input";
 import { Label } from "../../components/ui/Label";
@@ -25,6 +26,7 @@ export function ReportIncidentPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const create = useCreateIncident();
+  const cityId = useAppSelector((s) => s.city.selectedCityId);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -69,11 +71,16 @@ export function ReportIncidentPage() {
       setImageError(t("report.imageInvalid"));
       return;
     }
+    if (!cityId) {
+      setSubmitError(t("city.selectRequired"));
+      return;
+    }
     try {
       const res = (await create.mutateAsync({
         title: values.title,
         description: values.description,
         location: values.location,
+        cityId,
       })) as {
         incident?: { id?: number };
       };
@@ -81,8 +88,8 @@ export function ReportIncidentPage() {
       if (id && imageFile) {
         await uploadIncidentAttachment(id, imageFile);
       }
-      if (id) navigate(`/employee/incidents/${id}`);
-      else navigate("/employee/incidents");
+      if (id) navigate(`/user/incidents/${id}`, { state: { justSubmitted: true } });
+      else navigate("/user/incidents");
     } catch (err) {
       setSubmitError(formatApiError(err, t));
     }
@@ -176,7 +183,7 @@ export function ReportIncidentPage() {
             <Send className="h-4 w-4" aria-hidden />
             {busy ? t("report.submitting") : t("report.submit")}
           </Button>
-          <Link to="/employee/incidents" className={`${btnLink} self-center`}>
+          <Link to="/user/incidents" className={`${btnLink} self-center`}>
             {t("report.cancel")}
           </Link>
         </div>

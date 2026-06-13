@@ -3,7 +3,9 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, ArrowRight, ListFilter, ListTodo } from "lucide-react";
 import { useIncidentsRecent } from "../../api/hooks/useIncidents";
+import { cityLabel, useCities } from "../../api/hooks/useCities";
 import { useDashboardSummary } from "../../api/hooks/useSystem";
+import { useAppSelector } from "../../hooks/useAppSelector";
 import { DashboardCharts } from "../../components/analytics";
 import { DashboardKpiGrid } from "../../components/dashboard/DashboardKpiGrid";
 import { DashboardPageMotion, DashboardSectionMotion } from "../../components/dashboard/DashboardPageMotion";
@@ -42,9 +44,13 @@ type IncidentRow = {
 
 export function TechnicianHomePage() {
   const { t, i18n } = useTranslation();
-  const summary = useDashboardSummary();
+  const cityId = useAppSelector((s) => s.city.selectedCityId);
+  const citiesQuery = useCities();
+  const selectedCity = citiesQuery.data?.find((c) => c.id === cityId);
+  const cityName = selectedCity ? cityLabel(selectedCity, i18n.language) : "";
+  const summary = useDashboardSummary(cityId);
   const s = summary.data as RoleDashboardSummary | undefined;
-  const incidents = useIncidentsRecent<IncidentRow>(50);
+  const incidents = useIncidentsRecent<IncidentRow>(50, cityId);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const [sortMode, setSortMode] = useState<"smart" | "newest" | "oldest">("smart");
@@ -95,7 +101,7 @@ export function TechnicianHomePage() {
     <DashboardPageMotion className={dashboardPageShell}>
       <PageHeader
         title={t("tech.homeTitle")}
-        lead={t("tech.homeLead")}
+        lead={cityName ? t("city.dashboardFor", { city: cityName }) : t("tech.homeLead")}
         actions={
           <Link to="/tech/incidents" className={`${btnPrimary} gap-3`}>
             <ListTodo className={dashIconSm} aria-hidden />

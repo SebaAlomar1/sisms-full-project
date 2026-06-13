@@ -3,14 +3,16 @@ import { Role } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 
 /**
- * Demo accounts (password: Password123!) used by the LoginPage shortcuts and
- * integration tests. They expose one account per "actor" in the new public
- * emergency-reporting workflow:
- *   - ADMIN role  → "موظف"  (approver/triage)
- *   - EMPLOYEE    → "مستخدم" (citizen reporter)
- *   - TECHNICIAN  → "جهة معنية" (agency, seeded separately in ensureOrgDepartments)
+ * Demo accounts (password: Password123!) — one account per actor in the workflow.
+ *
+ * Email → Role → Frontend home:
+ *   admin@sisms.local     → ADMIN       → /admin
+ *   employee@sisms.local  → ADMIN       → /employee (موظف الاعتماد)
+ *   user@sisms.local      → EMPLOYEE    → /user (المواطن)
+ *   tech@sisms.local      → TECHNICIAN  → /tech
+ *   agency-*@sisms.local  → TECHNICIAN  → /tech
  */
-const DEMO_USERS: {
+export const DEMO_ACCOUNT_ROLES: {
   fullName: string;
   email: string;
   role: Role;
@@ -35,7 +37,16 @@ const DEMO_USERS: {
     role: Role.EMPLOYEE,
     department: "Citizen",
   },
+  {
+    fullName: "فني الدعم — Tech",
+    email: "tech@sisms.local",
+    role: Role.TECHNICIAN,
+    department: "الدعم الفني",
+  },
 ];
+
+/** @deprecated use DEMO_ACCOUNT_ROLES */
+const DEMO_USERS = DEMO_ACCOUNT_ROLES;
 
 export async function ensureDemoUsers(): Promise<void> {
   const passwordHash = await bcrypt.hash("Password123!", 10);
@@ -43,8 +54,32 @@ export async function ensureDemoUsers(): Promise<void> {
     const email = u.email.trim().toLowerCase();
     await prisma.user.upsert({
       where: { email },
-      create: { fullName: u.fullName, email, passwordHash, role: u.role, department: u.department },
-      update: { fullName: u.fullName, passwordHash, role: u.role, department: u.department },
+      create: {
+        fullName: u.fullName,
+        email,
+        passwordHash,
+        role: u.role,
+        department: u.department,
+        emailVerifiedAt: new Date(),
+      },
+      update: {
+        fullName: u.fullName,
+        passwordHash,
+        role: u.role,
+        department: u.department,
+        emailVerifiedAt: new Date(),
+      },
     });
+  }
+}
+
+/** Verify demo emails map to expected roles (for tests). */
+export async function assertDemoAccountRoles(): Promise<void> {
+  for (const expected of DEMO_ACCOUNT_ROLES) {
+    const row = await prisma.user.findUnique({ where: { email: expected.email } });
+    if (!row) throw new Error(`Missing demo account: ${expected.email}`);
+    if (row.role !== expected.role) {
+      throw new Error(`Wrong role for ${expected.email}: expected ${expected.role}, got ${row.role}`);
+    }
   }
 }
