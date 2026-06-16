@@ -4,6 +4,7 @@ import type { Role } from "@prisma/client";
 import { AttachmentRepository } from "../repositories/attachment.repository.js";
 import { IncidentRepository } from "../repositories/incident.repository.js";
 import type { IFileStorage } from "./storage/IFileStorage.js";
+import { technicianCanAccessIncident } from "../domain/incident-access.js";
 import { AuditService } from "./audit.service.js";
 
 export class AttachmentService {
@@ -22,6 +23,9 @@ export class AttachmentService {
   ) {
     if (!file) {
       throw new AppError(400, "File is required");
+    }
+    if (role === "EMPLOYEE" && !file.mimetype.startsWith("image/")) {
+      throw new AppError(400, "Only image files are allowed");
     }
     const incident = await this.incidents.findById(incidentId);
     if (!incident) throw new AppError(404, "Incident not found");
@@ -43,6 +47,16 @@ export class AttachmentService {
     return this.attachments.listByIncident(incidentId);
   }
 
+  async download(attachmentId: number, userId: string, role: Role) {
+    const row = await this.attachments.findById(attachmentId);
+    if (!row) throw new AppError(404, "Attachment not found");
+    const incident = await this.incidents.findById(row.incidentId);
+    if (!incident) throw new AppError(404, "Incident not found");
+    this.assertAccess(incident, userId, role);
+    const file = await this.storage.read(row.filePath);
+    return { buffer: file.buffer, mime: row.fileType, filePath: row.filePath };
+  }
+
   private assertAccess(
     incident: { creatorId: string; technicianId: string | null },
     userId: string,
@@ -50,7 +64,7 @@ export class AttachmentService {
   ): void {
     if (role === "ADMIN") return;
     if (role === "EMPLOYEE" && incident.creatorId === userId) return;
-    if (role === "TECHNICIAN" && incident.technicianId === userId) return;
+    if (role === "TECHNICIAN" && technicianCanAccessIncident(incident, userId)) return;
     throw new AppError(403, "Forbidden");
   }
 }

@@ -1,104 +1,24 @@
-import { NavLink, Outlet } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  BookMarked,
-  LayoutDashboard,
-  ListTodo,
-  LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
-import { useAppDispatch, useAppSelector } from "../hooks/useAppSelector";
-import { logout } from "../store/authSlice";
-import { toggleSidebar } from "../store/uiSlice";
-import {
-  aside,
-  asideHeader,
-  headerBar,
-  headerMetaDivider,
-  headerUserMeta,
-  logoutBtn,
-  mobileMenuBtn,
-  navLink,
-  navLinkActive,
-  shell,
-  sidebarIcon,
-} from "../theme/layoutClasses";
-import { LanguageSwitcher } from "../components/i18n/LanguageSwitcher";
-import { ThemeToggle } from "../components/theme/ThemeToggle";
-import { RealtimeShell } from "../components/realtime/RealtimeLayouts";
+import { BookMarked, LayoutDashboard, ListTodo } from "lucide-react";
+import { DashboardLayout } from "../components/layout/DashboardLayout";
 
 export function TechnicianLayout() {
   const { t } = useTranslation();
-  const dispatch = useAppDispatch();
-  const open = useAppSelector((s) => s.ui.sidebarOpen);
-  const user = useAppSelector((s) => s.auth.user);
 
   return (
-    <RealtimeShell>
-    <div className={`flex ${shell}`}>
-      <aside
-        id="tech-sidebar"
-        className={`${aside} transition-[width] md:w-56 ${open ? "w-56" : "w-0 overflow-hidden md:overflow-visible"} `}
-        aria-label={t("tech.brand")}
-      >
-        <div className={asideHeader}>
-          <span className="inline-flex items-center gap-2">
-            <ListTodo className={sidebarIcon} aria-hidden />
-            {t("tech.brand")}
-          </span>
-        </div>
-        <nav className="space-y-1 p-3">
-          <NavLink to="/tech" end className={({ isActive }) => `${navLink} ${isActive ? navLinkActive : ""}`}>
-            <LayoutDashboard className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
-            {t("tech.navDashboard")}
-          </NavLink>
-          <NavLink to="/tech/incidents" className={({ isActive }) => `${navLink} ${isActive ? navLinkActive : ""}`}>
-            <ListTodo className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
-            {t("tech.navIncidents")}
-          </NavLink>
-          <NavLink to="/tech/kb/draft" className={({ isActive }) => `${navLink} ${isActive ? navLinkActive : ""}`}>
-            <BookMarked className="h-4 w-4 shrink-0 opacity-80" aria-hidden />
-            {t("tech.navKbDraft")}
-          </NavLink>
-        </nav>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className={headerBar}>
-          <button
-            type="button"
-            className={mobileMenuBtn}
-            onClick={() => dispatch(toggleSidebar())}
-            aria-expanded={open}
-            aria-controls="tech-sidebar"
-            aria-label={open ? t("employee.menuCollapse") : t("employee.menuToggle")}
-          >
-            {open ? <PanelLeftClose className="h-5 w-5" aria-hidden /> : <PanelLeftOpen className="h-5 w-5" aria-hidden />}
-          </button>
-          <div className={headerUserMeta}>
-            <span className="truncate">{user?.email}</span>
-            <span className={headerMetaDivider}> · </span>
-            <span>{user?.role}</span>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <LanguageSwitcher />
-            <ThemeToggle />
-            <button
-              type="button"
-              className={logoutBtn}
-              aria-label={t("employee.logout")}
-              onClick={() => dispatch(logout())}
-            >
-              <LogOut className="h-4 w-4" aria-hidden />
-              <span className="hidden sm:inline">{t("employee.logout")}</span>
-            </button>
-          </div>
-        </header>
-        <main id="main-content" className="flex-1 p-6" tabIndex={-1}>
-          <Outlet />
-        </main>
-      </div>
-    </div>
-    </RealtimeShell>
+    <DashboardLayout
+      sidebarId="tech-sidebar"
+      brandLabel={t("tech.brand")}
+      BrandIcon={ListTodo}
+      navSections={[
+        {
+          items: [
+        { to: "/tech", icon: LayoutDashboard, label: t("tech.navDashboard"), end: true },
+        { to: "/tech/incidents", icon: ListTodo, label: t("tech.navIncidents") },
+        { to: "/tech/kb/draft", icon: BookMarked, label: t("tech.navKbDraft") },
+          ],
+        },
+      ]}
+    />
   );
 }

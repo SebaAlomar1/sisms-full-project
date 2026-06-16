@@ -13,7 +13,9 @@ export function canAccessIncident(
 ): boolean {
   if (role === "ADMIN") return true;
   if (role === "EMPLOYEE") return incident.creatorId === userId;
-  if (role === "TECHNICIAN") return incident.technicianId === userId;
+  if (role === "TECHNICIAN") {
+    return incident.technicianId === userId || incident.technicianId === null;
+  }
   return false;
 }
 

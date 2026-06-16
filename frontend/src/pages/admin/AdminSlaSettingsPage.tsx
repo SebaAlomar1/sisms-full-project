@@ -2,7 +2,14 @@ import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Settings } from "lucide-react";
-import { useSlaPolicy, useUpdateSlaPolicy, type SlaPolicy } from "../../api/hooks/useSlaPolicy";
+import {
+  useSlaPolicy,
+  useUpdateSlaPolicy,
+  type SlaPolicy,
+} from "../../api/hooks/useSlaPolicy";
+import { useAppSelector } from "../../hooks/useAppSelector";
+import { cityLabel, useCities } from "../../api/hooks/useCities";
+import { CityResolutionStatsPanel } from "../../components/dashboard/CityResolutionStatsPanel";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { Label } from "../../components/ui/Label";
@@ -18,22 +25,24 @@ import {
   textError,
 } from "../../theme/classes";
 
-type Form = Omit<SlaPolicy, "updatedAt">;
+type Form = Omit<SlaPolicy, "updatedAt" | "cityId">;
 
 export function AdminSlaSettingsPage() {
-  const { t } = useTranslation();
-  const q = useSlaPolicy();
-  const update = useUpdateSlaPolicy();
+  const { t, i18n } = useTranslation();
+  const cityId = useAppSelector((s) => s.city.selectedCityId);
+  const citiesQuery = useCities();
+  const selectedCity = citiesQuery.data?.find((c) => c.id === cityId);
+
+  const q = useSlaPolicy(cityId);
+  const update = useUpdateSlaPolicy(cityId);
   const { register, handleSubmit, reset, formState } = useForm<Form>();
 
   useEffect(() => {
     if (q.data) {
       reset({
-        hoursHigh: q.data.hoursHigh,
-        hoursMedium: q.data.hoursMedium,
-        hoursLow: q.data.hoursLow,
-        maxEscalationLevels: q.data.maxEscalationLevels,
-        cooldownHours: q.data.cooldownHours,
+        highPriorityDays: q.data.highPriorityDays,
+        mediumPriorityDays: q.data.mediumPriorityDays,
+        lowPriorityDays: q.data.lowPriorityDays,
       });
     }
   }, [q.data, reset]);
@@ -41,6 +50,14 @@ export function AdminSlaSettingsPage() {
   const onSubmit = handleSubmit(async (values) => {
     await update.mutateAsync(values);
   });
+
+  if (cityId == null) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <p className={mutedText}>{t("city.selectRequired")}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -50,6 +67,11 @@ export function AdminSlaSettingsPage() {
           {t("adminSla.title")}
         </h1>
         <p className={pageLead}>{t("adminSla.lead")}</p>
+        {selectedCity ? (
+          <p className={`mt-2 font-medium ${mutedText}`}>
+            {t("adminSla.cityScope", { city: cityLabel(selectedCity, i18n.language) })}
+          </p>
+        ) : null}
         <p className={`mt-2 ${mutedText}`}>{t("adminSla.existingNote")}</p>
       </div>
 
@@ -60,37 +82,37 @@ export function AdminSlaSettingsPage() {
 
       {q.data ? (
         <form className={`${cardPadding} space-y-4`} onSubmit={onSubmit}>
-          <h2 className={sectionTitle}>{t("adminSla.resolutionHours")}</h2>
+          <h2 className={sectionTitle}>{t("adminSla.resolutionDays")}</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <Label htmlFor="hoursHigh">{t("adminSla.hoursHigh")}</Label>
-              <Input id="hoursHigh" type="number" min={1} {...register("hoursHigh", { valueAsNumber: true })} />
-            </div>
-            <div>
-              <Label htmlFor="hoursMedium">{t("adminSla.hoursMedium")}</Label>
-              <Input id="hoursMedium" type="number" min={1} {...register("hoursMedium", { valueAsNumber: true })} />
-            </div>
-            <div>
-              <Label htmlFor="hoursLow">{t("adminSla.hoursLow")}</Label>
-              <Input id="hoursLow" type="number" min={1} {...register("hoursLow", { valueAsNumber: true })} />
-            </div>
-          </div>
-
-          <h2 className={`pt-2 ${sectionTitle}`}>{t("adminSla.escalation")}</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="maxEscalationLevels">{t("adminSla.maxLevels")}</Label>
+              <Label htmlFor="highPriorityDays">{t("adminSla.daysHigh")}</Label>
               <Input
-                id="maxEscalationLevels"
+                id="highPriorityDays"
                 type="number"
                 min={1}
-                max={10}
-                {...register("maxEscalationLevels", { valueAsNumber: true })}
+                placeholder="2"
+                {...register("highPriorityDays", { valueAsNumber: true })}
               />
             </div>
             <div>
-              <Label htmlFor="cooldownHours">{t("adminSla.cooldown")}</Label>
-              <Input id="cooldownHours" type="number" min={1} {...register("cooldownHours", { valueAsNumber: true })} />
+              <Label htmlFor="mediumPriorityDays">{t("adminSla.daysMedium")}</Label>
+              <Input
+                id="mediumPriorityDays"
+                type="number"
+                min={1}
+                placeholder="3"
+                {...register("mediumPriorityDays", { valueAsNumber: true })}
+              />
+            </div>
+            <div>
+              <Label htmlFor="lowPriorityDays">{t("adminSla.daysLow")}</Label>
+              <Input
+                id="lowPriorityDays"
+                type="number"
+                min={1}
+                placeholder="7"
+                {...register("lowPriorityDays", { valueAsNumber: true })}
+              />
             </div>
           </div>
 
@@ -107,6 +129,8 @@ export function AdminSlaSettingsPage() {
           </p>
         </form>
       ) : null}
+
+      <CityResolutionStatsPanel cityId={cityId} />
     </div>
   );
 }

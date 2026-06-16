@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { MessageSquare, ShieldCheck, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { bodyText, card, mutedText } from "../../theme/classes";
 
@@ -31,11 +31,23 @@ export function TimelineView({ items }: { items: TimelineItem[] }) {
       {items.map((item, i) => (
         <li key={`${item.type}-${item.at}-${i}`} className="mb-6 ms-1">
           <div
-            className={`absolute -start-1.5 mt-1.5 h-3 w-3 rounded-full ring-4 ring-surface ${
-              item.type === "AI" ? "bg-accent" : "bg-primary"
+            className={`absolute -start-3 mt-1 flex h-6 w-6 items-center justify-center rounded-full ring-4 ring-surface ${
+              item.type === "AI"
+                ? "bg-accent/20 text-accent"
+                : item.type === "AUDIT"
+                  ? "bg-primary/15 text-primary"
+                  : "bg-success/20 text-success"
             }`}
             aria-hidden
-          />
+          >
+            {item.type === "AI" ? (
+              <Sparkles className="h-3.5 w-3.5" />
+            ) : item.type === "AUDIT" ? (
+              <ShieldCheck className="h-3.5 w-3.5" />
+            ) : (
+              <MessageSquare className="h-3.5 w-3.5" />
+            )}
+          </div>
           <p className={`text-xs ${mutedText}`}>{new Date(item.at).toLocaleString()}</p>
           {item.type === "COMMENT" ? (
             <div className={`mt-1 ${card} bg-bg-secondary/80 p-3`}>
@@ -64,7 +76,11 @@ export function TimelineView({ items }: { items: TimelineItem[] }) {
                 {t("incidentDetail.aiClassification")}
               </p>
               <p className={`mt-1 ${bodyText} text-text-main`}>
-                {t("incidentDetail.aiCategory", { name: item.payload.categoryName })}
+                {t("incidentDetail.aiCategory", {
+                  name: t(`categories.${item.payload.categoryName}`, {
+                    defaultValue: item.payload.categoryName,
+                  }),
+                })}
                 {item.payload.confidenceScore != null
                   ? ` · ${t("incidentDetail.aiConfidence", { score: Math.round(item.payload.confidenceScore * 100) })}`
                   : null}

@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import { extractAuthToken } from "../auth/auth-token.js";
 import { getEnv } from "../config/env.js";
 import { AppError } from "../errors/AppError.js";
 import type { Role } from "@prisma/client";
@@ -11,11 +12,13 @@ interface JwtBody {
 }
 
 export function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
-  const header = req.headers.authorization;
-  if (!header?.startsWith("Bearer ")) {
-    throw new AppError(401, "Missing or invalid authorization header");
+  const token = extractAuthToken({
+    cookieHeader: req.headers.cookie,
+    authorizationHeader: req.headers.authorization,
+  });
+  if (!token) {
+    throw new AppError(401, "Missing or invalid authorization");
   }
-  const token = header.slice("Bearer ".length);
   try {
     const payload = jwt.verify(token, getEnv().JWT_SECRET) as JwtBody;
     req.user = { sub: payload.sub, role: payload.role, email: payload.email };

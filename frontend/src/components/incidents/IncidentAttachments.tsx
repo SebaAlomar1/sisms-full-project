@@ -20,7 +20,7 @@ import {
 } from "../../theme/classes";
 import {
   attachmentDisplayName,
-  attachmentPublicUrl,
+  attachmentUrl,
   isImageMime,
 } from "../../utils/attachmentUrl";
 
@@ -29,9 +29,17 @@ export type IncidentAttachmentsProps = {
   canUpload: boolean;
 };
 
-function AttachmentRow({ row }: { row: IncidentAttachment }) {
+function AttachmentRow({
+  incidentId,
+  row,
+  onPreview,
+}: {
+  incidentId: number;
+  row: IncidentAttachment;
+  onPreview: (payload: { url: string; name: string }) => void;
+}) {
   const { t } = useTranslation();
-  const url = attachmentPublicUrl(row.filePath);
+  const url = attachmentUrl(incidentId, row);
   const name = attachmentDisplayName(row.filePath);
   const image = isImageMime(row.fileType);
 
@@ -44,13 +52,13 @@ function AttachmentRow({ row }: { row: IncidentAttachment }) {
         </p>
       </div>
       {image ? (
-        <a href={url} target="_blank" rel="noopener noreferrer" className="mt-2 block">
+        <button type="button" className="mt-2 block text-start" onClick={() => onPreview({ url, name })}>
           <img
             src={url}
             alt={name}
             className="max-h-48 max-w-full rounded-md border border-border object-contain"
           />
-        </a>
+        </button>
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
         <a
@@ -79,6 +87,7 @@ export function IncidentAttachments({ incidentId, canUpload }: IncidentAttachmen
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   const list = useIncidentAttachments(incidentId);
   const upload = useUploadIncidentAttachment(incidentId);
 
@@ -115,7 +124,7 @@ export function IncidentAttachments({ incidentId, canUpload }: IncidentAttachmen
       {list.data && list.data.length > 0 ? (
         <ul className="mt-4 space-y-3">
           {list.data.map((row) => (
-            <AttachmentRow key={row.id} row={row} />
+            <AttachmentRow key={row.id} incidentId={incidentId} row={row} onPreview={setPreview} />
           ))}
         </ul>
       ) : null}
@@ -143,6 +152,23 @@ export function IncidentAttachments({ incidentId, canUpload }: IncidentAttachmen
       ) : (
         <p className={`mt-3 text-xs ${mutedText}`}>{t("incidentDetail.attachmentsReadOnly")}</p>
       )}
+      {preview ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal>
+          <div className="w-full max-w-4xl rounded-2xl border border-white/15 bg-slate-950/95 p-4 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="truncate text-sm font-semibold text-slate-100">{preview.name}</p>
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                className="rounded-md border border-white/20 px-3 py-1.5 text-xs text-slate-200 hover:bg-white/10"
+              >
+                {t("common.close")}
+              </button>
+            </div>
+            <img src={preview.url} alt={preview.name} className="max-h-[75vh] w-full rounded-xl object-contain" />
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

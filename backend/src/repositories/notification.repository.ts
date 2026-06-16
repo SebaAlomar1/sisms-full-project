@@ -1,4 +1,5 @@
-import type { Prisma, NotificationType } from "@prisma/client";
+import type { Prisma, NotificationType, Role } from "@prisma/client";
+import { shouldDeliverNotificationToUser } from "../domain/notification-audience.js";
 import { prisma } from "../lib/prisma.js";
 
 export class NotificationRepository {
@@ -11,8 +12,20 @@ export class NotificationRepository {
       where: { userId, isRead: false },
       orderBy: { createdAt: "desc" },
       take: 100,
-      include: { incident: { select: { id: true, title: true } } },
+      include: {
+        incident: { select: { id: true, title: true, creatorId: true, technicianId: true } },
+      },
     });
+  }
+
+  async listUnreadForUserScoped(userId: string, role: Role, email: string) {
+    const rows = await this.listUnreadForUser(userId);
+    return rows.filter((row) =>
+      shouldDeliverNotificationToUser(userId, role, email, {
+        type: row.type,
+        incident: row.incident,
+      })
+    );
   }
 
   async markRead(id: number, userId: string) {

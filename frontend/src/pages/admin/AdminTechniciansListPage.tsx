@@ -9,12 +9,12 @@ import {
   pageLead,
   pageTitle,
   sectionIconPrimary,
-  table,
-  tableCell,
+  premiumTable,
+  premiumTableCell,
+  premiumTableHead,
+  premiumTableRow,
+  premiumTableShell,
   tableHead,
-  tableHeadCell,
-  tableRow,
-  tableWrap,
   textError,
 } from "../../theme/classes";
 
@@ -46,21 +46,21 @@ export function AdminTechniciansListPage() {
       {q.data && q.data.length === 0 ? <p className={mutedText}>{t("admin.technEmpty")}</p> : null}
 
       {q.data && q.data.length > 0 ? (
-        <div className={tableWrap}>
-          <table className={table}>
+        <div className={premiumTableShell}>
+          <table className={premiumTable}>
             <thead className={tableHead}>
               <tr>
-                <th className={tableHeadCell}>{t("admin.technColName")}</th>
-                <th className={tableHeadCell}>{t("admin.technColEmail")}</th>
-                <th className={tableHeadCell}>{t("admin.technColDept")}</th>
+                <th className={premiumTableHead}>{t("admin.technColName")}</th>
+                <th className={premiumTableHead}>{t("admin.technColEmail")}</th>
+                <th className={premiumTableHead}>{t("admin.technColDept")}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody>
               {q.data.map((row) => (
-                <tr key={row.id} className={tableRow}>
-                  <td className={tableCell}>{row.fullName}</td>
-                  <td className={tableCell}>{row.email}</td>
-                  <td className={tableCell}>{row.department}</td>
+                <tr key={row.id} className={premiumTableRow}>
+                  <td className={premiumTableCell}>{row.fullName}</td>
+                  <td className={premiumTableCell}>{row.email}</td>
+                  <td className={premiumTableCell}>{row.department}</td>
                 </tr>
               ))}
             </tbody>

@@ -15,12 +15,12 @@ import { NoOpRealTimeEmitter } from "../services/realtime/IRealTimeEmitter.js";
 import { SlaEscalationProcessor } from "../jobs/sla-escalation.processor.js";
 import { disconnectPrisma } from "../lib/prisma.js";
 
-const policyRepo = new SlaPolicyRepository();
-const policyService = new SlaPolicyService(policyRepo);
+const policyService = new SlaPolicyService(new SlaPolicyRepository());
+const userRepo = new UserRepository();
 const processor = new SlaEscalationProcessor(
   new SlaRepository(),
-  new UserRepository(),
-  new NotificationService(new NotificationRepository(), new NoOpRealTimeEmitter()),
+  userRepo,
+  new NotificationService(new NotificationRepository(), new NoOpRealTimeEmitter(), userRepo),
   new AuditService(new AuditLogRepository()),
   policyService
 );
@@ -29,7 +29,7 @@ cron.schedule("* * * * *", () => {
   void processor.runOnce();
 });
 
-console.log("SISMS SLA worker started (escalation check every minute)");
+console.log("Balagh SLA worker started (escalation check every minute)");
 
 process.on("SIGINT", () => {
   void disconnectPrisma().then(() => process.exit(0));

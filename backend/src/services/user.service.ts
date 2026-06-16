@@ -2,17 +2,32 @@ import type { Role } from "@prisma/client";
 import { AppError } from "../errors/AppError.js";
 import bcrypt from "bcryptjs";
 import { UserRepository } from "../repositories/user.repository.js";
+import { CityRepository } from "../repositories/city.repository.js";
 
 export class UserService {
-  constructor(private readonly users: UserRepository) {}
+  constructor(
+    private readonly users: UserRepository,
+    private readonly cities: CityRepository
+  ) {}
 
   async getProfile(userId: string) {
     const user = await this.users.findById(userId);
     if (!user) {
       throw new AppError(404, "User not found");
     }
-    const { passwordHash: _, ...rest } = user;
+    const { passwordHash: _pw, ...rest } = user;
+    void _pw;
     return rest;
+  }
+
+  /** Persist the city chosen at login (or synced from profile) for incident scoping. */
+  async updateSessionCity(userId: string, cityId: number) {
+    const city = await this.cities.findById(cityId);
+    if (!city || !city.isActive) {
+      throw new AppError(400, "Invalid city");
+    }
+    await this.users.setCityId(userId, cityId);
+    return { cityId };
   }
 
   async listTechnicians() {
@@ -45,6 +60,48 @@ export class UserService {
     if (!u || u.role !== "TECHNICIAN") {
       throw new AppError(400, "Invalid technician");
     }
+  }
+
+  async listAllUsers() {
+    return this.users.listAll();
+  }
+
+  async updateUserRole(actorId: string, targetUserId: string, role: Role) {
+    const allowed: Role[] = ["EMPLOYEE", "TECHNICIAN", "ADMIN"];
+    if (!allowed.includes(role)) {
+      throw new AppError(400, "Invalid role");
+    }
+    const target = await this.users.findById(targetUserId);
+    if (!target) {
+      throw new AppError(404, "User not found");
+    }
+    if (actorId === targetUserId && target.role === "ADMIN" && role !== "ADMIN") {
+      throw new AppError(400, "Cannot change your own administrator role");
+    }
+    if (target.role === "ADMIN" && role !== "ADMIN") {
+      const adminCount = await this.users.countByRole("ADMIN");
+      if (adminCount <= 1) {
+        throw new AppError(400, "Cannot remove the last administrator");
+      }
+    }
+    return this.users.updateRole(targetUserId, role);
+  }
+
+  async deleteUser(actorId: string, targetUserId: string) {
+    if (actorId === targetUserId) {
+      throw new AppError(400, "Cannot delete your own account");
+    }
+    const target = await this.users.findById(targetUserId);
+    if (!target) {
+      throw new AppError(404, "User not found");
+    }
+    if (target.role === "ADMIN") {
+      const adminCount = await this.users.countByRole("ADMIN");
+      if (adminCount <= 1) {
+        throw new AppError(400, "Cannot delete the last administrator");
+      }
+    }
+    await this.users.deleteById(targetUserId);
   }
 }
 

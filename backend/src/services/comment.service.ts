@@ -2,6 +2,7 @@ import { AppError } from "../errors/AppError.js";
 import type { Role } from "@prisma/client";
 import { CommentRepository } from "../repositories/comment.repository.js";
 import { IncidentRepository } from "../repositories/incident.repository.js";
+import { technicianCanAccessIncident } from "../domain/incident-access.js";
 import { AuditService } from "./audit.service.js";
 import { NotificationService } from "./notification.service.js";
 import type { IRealTimeEmitter } from "./realtime/IRealTimeEmitter.js";
@@ -44,7 +45,7 @@ export class CommentService {
   ): void {
     if (role === "ADMIN") return;
     if (role === "EMPLOYEE" && incident.creatorId === userId) return;
-    if (role === "TECHNICIAN" && incident.technicianId === userId) return;
+    if (role === "TECHNICIAN" && technicianCanAccessIncident(incident, userId)) return;
     throw new AppError(403, "Forbidden");
   }
 }

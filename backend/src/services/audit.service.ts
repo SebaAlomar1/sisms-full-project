@@ -20,4 +20,12 @@ export class AuditService {
     };
     await this.auditLogs.create(data);
   }
+
+  listForAdmin(options: { limit: number; offset: number; incidentId?: number }) {
+    return this.auditLogs.listForAdmin(options);
+  }
+
+  listPageForAdmin(options: { page: number; pageSize: number; incidentId?: number }) {
+    return this.auditLogs.listPageForAdmin(options);
+  }
 }

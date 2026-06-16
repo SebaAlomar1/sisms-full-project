@@ -1,8 +1,16 @@
 import type { ReactNode } from "react";
-import { useNotificationRealtime } from "../../hooks/useNotificationRealtime";
+import { useIncidentsQueueRealtime } from "../../hooks/useIncidentsQueueRealtime";
+import { useRealtimeAlerts } from "../../hooks/useRealtimeAlerts";
+import { NotificationToastStack } from "../notifications/NotificationToastStack";
 
-/** Subscribes to user notification socket events inside authenticated shells. */
+/** Subscribes to socket alerts: sounds, toasts, cache refresh. */
 export function RealtimeShell({ children }: { children: ReactNode }) {
-  useNotificationRealtime(true);
-  return children;
+  useIncidentsQueueRealtime(true);
+  const { toasts, dismissToast } = useRealtimeAlerts(true);
+  return (
+    <>
+      {children}
+      <NotificationToastStack toasts={toasts} onDismiss={dismissToast} />
+    </>
+  );
 }

@@ -22,12 +22,12 @@ export function useSocket(): SocketContextValue {
 }
 
 export function SocketProvider({ children }: { children: ReactNode }) {
-  const token = useAppSelector((s) => s.auth.token);
+  const user = useAppSelector((s) => s.auth.user);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [connected, setConnected] = useState(false);
 
   useEffect(() => {
-    if (!token) {
+    if (!user) {
       setSocket((prev) => {
         prev?.removeAllListeners();
         prev?.disconnect();
@@ -38,7 +38,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     }
 
     const s = io(getSocketUrl(), {
-      auth: { token },
+      withCredentials: true,
       transports: ["websocket", "polling"],
       reconnection: true,
       reconnectionAttempts: 10,
@@ -60,7 +60,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       setSocket(null);
       setConnected(false);
     };
-  }, [token]);
+  }, [user]);
 
   const value = useMemo(() => ({ socket, connected }), [socket, connected]);
 

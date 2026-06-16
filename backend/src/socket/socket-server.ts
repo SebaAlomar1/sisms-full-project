@@ -1,7 +1,9 @@
 import type { Server } from "socket.io";
 import jwt from "jsonwebtoken";
+import { extractAuthToken } from "../auth/auth-token.js";
 import { getEnv } from "../config/env.js";
 import type { Role } from "@prisma/client";
+import { technicianCanAccessIncident } from "../domain/incident-access.js";
 import { prisma } from "../lib/prisma.js";
 
 interface JwtBody {
@@ -17,14 +19,17 @@ function canAccessIncident(
 ): boolean {
   if (role === "ADMIN") return true;
   if (role === "EMPLOYEE" && incident.creatorId === userId) return true;
-  if (role === "TECHNICIAN" && incident.technicianId === userId) return true;
+  if (role === "TECHNICIAN" && technicianCanAccessIncident(incident, userId)) return true;
   return false;
 }
 
 export function registerSocketServer(io: Server): void {
   io.use((socket, next) => {
     try {
-      const token = socket.handshake.auth?.token as string | undefined;
+      const token = extractAuthToken({
+        cookieHeader: socket.handshake.headers.cookie,
+        handshakeAuthToken: socket.handshake.auth?.token as string | undefined,
+      });
       if (!token) {
         next(new Error("Unauthorized"));
         return;

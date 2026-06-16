@@ -6,12 +6,13 @@ import ar from "../locales/ar.json";
 const STORAGE_KEY = "sisms_locale";
 
 function readStoredLng(): string {
-  if (typeof window === "undefined") return "en";
+  if (typeof window === "undefined") return "ar";
   try {
     const v = window.localStorage.getItem(STORAGE_KEY);
-    return v === "ar" ? "ar" : "en";
+    if (v === "en") return "en";
+    return "ar";
   } catch {
-    return "en";
+    return "ar";
   }
 }
 
@@ -21,7 +22,7 @@ void i18n.use(initReactI18next).init({
     ar: { translation: ar as Record<string, unknown> },
   },
   lng: readStoredLng(),
-  fallbackLng: "en",
+  fallbackLng: "ar",
   interpolation: { escapeValue: false },
   react: { useSuspense: false },
 });

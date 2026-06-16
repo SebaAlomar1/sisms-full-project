@@ -11,6 +11,10 @@ const searchQuerySchema = z.object({
   q: z.string().min(1),
 });
 
+const suggestQuerySchema = z.object({
+  q: z.string().min(1).max(120),
+});
+
 const articleSchema = z.object({
   title: z.string().min(1),
   content: z.string().min(1),
@@ -50,6 +54,40 @@ export function createKnowledgeBaseRouter(kbService: KnowledgeBaseService): Rout
   );
 
   router.get(
+    "/overview",
+    optionalAuthMiddleware,
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const raw = req.query.categoryId;
+        const categoryId =
+          raw !== undefined && raw !== "" ? Number(raw) : undefined;
+        if (categoryId !== undefined && Number.isNaN(categoryId)) {
+          throw new Error("Invalid categoryId");
+        }
+        const overview = await kbService.publishedOverview(categoryId);
+        res.json(overview);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.get(
+    "/suggestions",
+    optionalAuthMiddleware,
+    validateQuery(suggestQuerySchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const { q } = req.validatedQuery as z.infer<typeof suggestQuerySchema>;
+        const results = await kbService.suggestPublished(q);
+        res.json(results);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.get(
     "/search",
     optionalAuthMiddleware,
     validateQuery(searchQuerySchema),
@@ -73,6 +111,39 @@ export function createKnowledgeBaseRouter(kbService: KnowledgeBaseService): Rout
       try {
         const article = await kbService.createDraft(req.user!.sub, req.user!.role, req.body);
         res.status(201).json(article);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.patch(
+    "/articles/:id",
+    authMiddleware,
+    requireRoles("ADMIN"),
+    validateBody(articleSchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const id = Number(req.params.id);
+        if (Number.isNaN(id)) throw new Error("Invalid id");
+        const updated = await kbService.updateDraft(id, req.user!.role, req.body);
+        res.json(updated);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
+
+  router.delete(
+    "/articles/:id",
+    authMiddleware,
+    requireRoles("ADMIN"),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const id = Number(req.params.id);
+        if (Number.isNaN(id)) throw new Error("Invalid id");
+        await kbService.deleteDraft(id, req.user!.role);
+        res.status(204).send();
       } catch (e) {
         next(e);
       }

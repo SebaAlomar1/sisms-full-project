@@ -1,21 +1,22 @@
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Eye } from "lucide-react";
+import { departmentLabel } from "../../api/hooks/useDepartments";
 import axios from "axios";
 import type { TFunction } from "i18next";
-import { useIncidents } from "../../api/hooks/useIncidents";
+import { useIncidentsPaged } from "../../api/hooks/useIncidents";
+import { useAppSelector } from "../../hooks/useAppSelector";
 import { DataTable, type Column } from "../../components/common/DataTable";
+import { IncidentsTableToolbar, type IncidentsTableToolbarState } from "../../components/incidents/IncidentsTableToolbar";
 import { PriorityIcon } from "../../components/common/PriorityIcon";
 import { StatusBadge } from "../../components/common/StatusBadge";
-import { btnLink, mutedText, pageTitle, textError } from "../../theme/classes";
+import { PageHeader } from "../../components/layout/PageHeader";
+import { btnSecondary, premiumPageTitle, premiumTitleLink, textError } from "../../theme/classes";
+import type { IncidentListItem } from "../../types/incident";
+import { categoryLabel } from "../../utils/categoryLabel";
 
-type Row = Record<string, unknown> & {
-  id: number;
-  title: string;
-  status: string;
-  priority: string;
-  category?: { name: string };
-  createdAt: string;
-};
+const INCIDENTS_PAGE_SIZE = 20;
 
 function formatIncidentsError(e: unknown, t: TFunction): string {
   if (axios.isAxiosError(e)) {
@@ -32,23 +33,101 @@ function formatIncidentsError(e: unknown, t: TFunction): string {
   return t("errors.requestFailed");
 }
 
+function parseToolbar(params: URLSearchParams): IncidentsTableToolbarState {
+  const sort = params.get("sort");
+  const categoryRaw = params.get("categoryId");
+  return {
+    sort: sort === "oldest" || sort === "priority" ? sort : "newest",
+    status: params.get("status") || undefined,
+    priority: params.get("priority") || undefined,
+    categoryId: categoryRaw ? Number(categoryRaw) : undefined,
+  };
+}
+
+function syncUrlParams(params: URLSearchParams, page: number, toolbar: IncidentsTableToolbarState) {
+  params.set("page", String(page));
+  params.set("sort", toolbar.sort ?? "newest");
+  params.delete("search");
+  if (toolbar.status) params.set("status", toolbar.status);
+  else params.delete("status");
+  if (toolbar.priority) params.set("priority", toolbar.priority);
+  else params.delete("priority");
+  if (toolbar.categoryId) params.set("categoryId", String(toolbar.categoryId));
+  else params.delete("categoryId");
+  params.delete("pageSize");
+}
+
 export function IncidentsListPage({ basePath, titleKey }: { basePath: string; titleKey: string }) {
-  const { t } = useTranslation();
-  const { data, isLoading, isError, error } = useIncidents();
+  const { t, i18n } = useTranslation();
+  const cityId = useAppSelector((s) => s.city.selectedCityId);
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [page, setPage] = useState(() => Math.max(1, Number(searchParams.get("page")) || 1));
+  const [toolbar, setToolbar] = useState<IncidentsTableToolbarState>(() => parseToolbar(searchParams));
 
-  const rows = (data ?? []) as Row[];
+  useEffect(() => {
+    setPage(1);
+  }, [toolbar.status, toolbar.priority, toolbar.categoryId, toolbar.sort]);
 
-  const columns: Column<Row>[] = [
-    { key: "id", header: t("incidents.colId") },
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams);
+    syncUrlParams(next, page, toolbar);
+    setSearchParams(next, { replace: true });
+  }, [page, toolbar]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const queryParams = useMemo(
+    () => ({
+      page,
+      pageSize: INCIDENTS_PAGE_SIZE,
+      status: toolbar.status,
+      priority: toolbar.priority,
+      categoryId: toolbar.categoryId,
+      sort: toolbar.sort,
+      ...(cityId != null && basePath !== "/tech" ? { cityId } : {}),
+    }),
+    [page, toolbar, cityId, basePath]
+  );
+
+  const { data, isLoading, isError, error } = useIncidentsPaged<IncidentListItem>(queryParams);
+  const rows = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / INCIDENTS_PAGE_SIZE));
+
+  const showAssignment = basePath === "/tech" || basePath === "/admin";
+  const showClosedCol = basePath === "/admin";
+
+  const columns: Column<IncidentListItem>[] = [
+    {
+      key: "department",
+      header: t("incidents.colDepartment"),
+      hideOnMobile: true,
+      render: (row) =>
+        row.serviceDepartment ? departmentLabel(row.serviceDepartment, i18n.language) : "—",
+    },
     {
       key: "title",
       header: t("incidents.colTitle"),
       render: (row) => (
-        <Link className={btnLink} to={`${basePath}/incidents/${row.id}`}>
+        <Link
+          className={premiumTitleLink}
+          to={`${basePath}/incidents/${row.id}`}
+          onClick={(e) => e.stopPropagation()}
+          title={row.title}
+        >
           {row.title}
         </Link>
       ),
     },
+    ...(showAssignment
+      ? [
+          {
+            key: "assignment",
+            header: t("incidents.colAssignment"),
+            hideOnMobile: true,
+            render: (row: IncidentListItem) => row.technician?.fullName ?? "—",
+          } as Column<IncidentListItem>,
+        ]
+      : []),
     {
       key: "status",
       header: t("incidents.colStatus"),
@@ -59,23 +138,90 @@ export function IncidentsListPage({ basePath, titleKey }: { basePath: string; ti
       header: t("incidents.colPriority"),
       render: (row) => <PriorityIcon priority={row.priority} />,
     },
-    { key: "category", header: t("incidents.colCategory"), render: (row) => row.category?.name ?? "—" },
+    {
+      key: "category",
+      header: t("incidents.colCategory"),
+      hideOnMobile: true,
+      render: (row) => categoryLabel(row.category, i18n.language, t),
+    },
     {
       key: "createdAt",
       header: t("incidents.colCreated"),
-      render: (row) => new Date(row.createdAt).toLocaleString(),
+      hideOnMobile: true,
+      render: (row) => (
+        <span className="tabular-nums">{new Date(row.createdAt).toLocaleString(i18n.language)}</span>
+      ),
     },
+    ...(showClosedCol
+      ? [
+          {
+            key: "closedAt",
+            header: t("incidents.colClosed"),
+            hideOnMobile: true,
+            render: (row: IncidentListItem) =>
+              row.resolvedAt ? (
+                <span className="tabular-nums">{new Date(row.resolvedAt).toLocaleString(i18n.language)}</span>
+              ) : (
+                "—"
+              ),
+          } as Column<IncidentListItem>,
+        ]
+      : []),
   ];
 
-  if (isLoading) return <p className={mutedText}>{t("incidents.loading")}</p>;
-  if (isError) {
-    return <p className={textError}>{t("incidents.failed", { message: formatIncidentsError(error, t) })}</p>;
-  }
+  const pagination = total > 0 ? (
+    <div className="incidents-table-pagination">
+      <span>{t("incidents.totalCount", { count: total })}</span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={page <= 1}
+          onClick={() => setPage((p) => Math.max(1, p - 1))}
+        >
+          {t("incidents.prevPage")}
+        </button>
+        <span>{t("incidents.pageOf", { page, totalPages })}</span>
+        <button
+          type="button"
+          className={btnSecondary}
+          disabled={page >= totalPages}
+          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+        >
+          {t("incidents.nextPage")}
+        </button>
+      </div>
+    </div>
+  ) : null;
 
   return (
-    <div className="space-y-4">
-      <h1 className={pageTitle}>{t(titleKey)}</h1>
-      <DataTable columns={columns} rows={rows} emptyMessage={t("incidents.empty")} />
+    <div className="space-y-6">
+      <PageHeader title={t(titleKey)} revealTitle={false} titleClassName={premiumPageTitle} />
+
+      <IncidentsTableToolbar value={toolbar} onChange={setToolbar} />
+
+      {isError ? (
+        <p className={textError}>{t("incidents.failed", { message: formatIncidentsError(error, t) })}</p>
+      ) : null}
+
+      <DataTable
+        caption={t(titleKey)}
+        columns={columns}
+        rows={rows}
+        isLoading={isLoading}
+        emptyMessage={t("incidents.empty")}
+        emptyDescription={t("incidents.emptyDescription")}
+        rowKey={(row) => row.id}
+        onRowClick={(row) => navigate(`${basePath}/incidents/${row.id}`)}
+        pagination={pagination}
+        getRowActions={(row) => [
+          {
+            label: t("ui.viewDetails"),
+            icon: <Eye className="h-4 w-4" aria-hidden />,
+            onClick: () => navigate(`${basePath}/incidents/${row.id}`),
+          },
+        ]}
+      />
     </div>
   );
 }

@@ -1,4 +1,8 @@
 import { Prisma } from "@prisma/client";
+import {
+  FALLBACK_CATEGORY_NAME,
+  isPublicEmergencyCategory,
+} from "../domain/categories.js";
 import { AiAnalysisRepository } from "../repositories/ai-analysis.repository.js";
 import { CategoryRepository } from "../repositories/category.repository.js";
 import { IncidentRepository } from "../repositories/incident.repository.js";
@@ -20,12 +24,25 @@ export class AiAnalysisService {
   ) {}
 
   async classifyForNewIncident(title: string, description: string): Promise<ClassifiedIncident> {
-    const categories = await this.categories.listAll();
+    const allCategories = await this.categories.listAll();
+    // The DB may still contain legacy IT categories ("Network", "Hardware",
+    // etc.) from old KB seed data. Restrict the classifier to the
+    // public-emergency catalogue so reports cannot be mis-classified as a
+    // stale IT bucket. We sort the fallback "Public Services" category to
+    // the end so it is only picked when no other hint matches.
+    const publicCategories = allCategories
+      .filter((c) => isPublicEmergencyCategory(c.name))
+      .sort((a, b) => {
+        if (a.name.toLowerCase() === FALLBACK_CATEGORY_NAME.toLowerCase()) return 1;
+        if (b.name.toLowerCase() === FALLBACK_CATEGORY_NAME.toLowerCase()) return -1;
+        return a.id - b.id;
+      });
+    const usable = publicCategories.length > 0 ? publicCategories : allCategories;
     const duplicate = await this.incidents.findSimilarOpenByTitle(title);
     const ai = await this.provider.classify(
       { title, description },
       {
-        categories: categories.map((c) => ({ id: c.id, name: c.name })),
+        categories: usable.map((c) => ({ id: c.id, name: c.name })),
         duplicateCandidateId: duplicate?.id ?? null,
         suggestedKbId: null,
       }

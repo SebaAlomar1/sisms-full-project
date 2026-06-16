@@ -1,20 +1,21 @@
 import { lazy, Suspense, type ComponentProps } from "react";
-import { useTranslation } from "react-i18next";
-import { mutedText } from "../../theme/classes";
+import { ChartSkeletonGrid } from "../ui/Skeleton";
 
 const LazyDashboardCharts = lazy(() =>
   import("./DashboardCharts").then((m) => ({ default: m.DashboardCharts }))
 );
 
 export type { DashboardChartsProps } from "./DashboardCharts";
+export { ChartPanel } from "./ChartPanel";
+export type { ChartPanelProps } from "./ChartPanel";
+export { DepartmentPerformanceChart } from "./DepartmentPerformanceChart";
+export { TechnicianWorkloadChart } from "./TechnicianWorkloadChart";
+export { useChartTheme, CHART_LAYOUT, CHART_SERIES } from "./chartTheme";
 export { INCIDENT_STATUS_COLORS, colorForStatus } from "./statusColors";
 
 export function DashboardCharts(props: ComponentProps<typeof LazyDashboardCharts>) {
-  const { t } = useTranslation();
   return (
-    <Suspense
-      fallback={<p className={mutedText}>{t("analytics.loading")}</p>}
-    >
+    <Suspense fallback={<ChartSkeletonGrid />}>
       <LazyDashboardCharts {...props} />
     </Suspense>
   );

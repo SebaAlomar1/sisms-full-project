@@ -36,7 +36,7 @@ export function AdminTechnicianCreatePage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-6">
-      <Link to="/admin/technicians" className={`${linkBack} gap-1.5`}>
+      <Link to="/admin/users" className={`${linkBack} gap-1.5`}>
         <ArrowLeft className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden />
         {t("admin.technBackList")}
       </Link>
