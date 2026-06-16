@@ -1,12 +1,13 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bell, Check } from "lucide-react";
 import { useNotifications, useMarkNotificationRead } from "../../api/hooks/useSystem";
 import { useAppSelector } from "../../hooks/useAppSelector";
 import { homePathForUser, incidentPathForUser } from "../../utils/authPaths";
+import { isNotificationDashboardPath } from "../../utils/notificationScope";
 import { formatApiError } from "../../utils/formatApiError";
 import { iconBtn, mutedText, textError } from "../../theme/classes";
 
@@ -55,11 +56,13 @@ function computePanelPosition(anchor: HTMLElement): PanelPosition {
 
 export function NotificationBell({ buttonClassName }: { buttonClassName?: string }) {
   const { t } = useTranslation();
+  const location = useLocation();
   const user = useAppSelector((s) => s.auth.user);
+  const showInContext = user ? isNotificationDashboardPath(location.pathname, user) : false;
   const anchorRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [panelPos, setPanelPos] = useState<PanelPosition | null>(null);
-  const notes = useNotifications({ enabled: Boolean(user) });
+  const notes = useNotifications({ enabled: Boolean(user) && showInContext });
   const markRead = useMarkNotificationRead();
   const rows = (notes.data ?? []) as NotificationRow[];
   const count = rows.length;
@@ -191,6 +194,8 @@ export function NotificationBell({ buttonClassName }: { buttonClassName?: string
           document.body
         )
       : null;
+
+  if (!showInContext) return null;
 
   return (
     <div className="notification-bell" ref={anchorRef}>

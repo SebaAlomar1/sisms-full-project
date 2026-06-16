@@ -34,6 +34,7 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
+  cityId: z.coerce.number().int().positive().optional(),
 });
 
 const forgotPasswordSchema = z.object({
@@ -105,7 +106,8 @@ export function createAuthRouter(authService: AuthService): Router {
     validateBody(loginSchema),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const result = await authService.login(req.body.email, req.body.password);
+        const body = req.body as z.infer<typeof loginSchema>;
+        const result = await authService.login(body.email, body.password, body.cityId);
         setAuthCookie(res, result.token);
         res.json({ user: result.user });
       } catch (e) {

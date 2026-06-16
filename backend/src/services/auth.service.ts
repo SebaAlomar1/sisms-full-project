@@ -3,8 +3,13 @@ import jwt, { type SignOptions } from "jsonwebtoken";
 import type { Role, User } from "@prisma/client";
 import { AppError } from "../errors/AppError.js";
 import { getEnv } from "../config/env.js";
-import { resolveAgencyLoginEmail } from "../domain/agency-accounts.js";
+import {
+  isAgencyLoginEmail,
+  resolveAgencyEmailForCity,
+  resolveAgencyLoginEmail,
+} from "../domain/agency-accounts.js";
 import { verifyStaffRegistration } from "../domain/staff-registration.js";
+import { CityRepository } from "../repositories/city.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import {
   AuthTokenRepository,
@@ -20,7 +25,8 @@ export class AuthService {
   constructor(
     private readonly users: UserRepository,
     private readonly authTokens: AuthTokenRepository,
-    private readonly mail: EmailService
+    private readonly mail: EmailService,
+    private readonly cities: CityRepository
   ) {}
 
   /** Citizen / reporter self-registration (DB role EMPLOYEE). */
@@ -103,9 +109,17 @@ export class AuthService {
     });
   }
 
-  async login(email: string, password: string) {
-    const normalized = resolveAgencyLoginEmail(email);
-    const user = await this.users.findByEmail(normalized);
+  async login(email: string, password: string, cityId?: number) {
+    let loginEmail = resolveAgencyLoginEmail(email);
+
+    if (cityId != null && isAgencyLoginEmail(email)) {
+      const city = await this.cities.findById(cityId);
+      if (city?.isActive) {
+        loginEmail = resolveAgencyEmailForCity(email, city.code);
+      }
+    }
+
+    const user = await this.users.findByEmail(loginEmail);
     if (!user) {
       throw new AppError(401, "Invalid credentials");
     }
@@ -117,6 +131,11 @@ export class AuthService {
     if (env.REQUIRE_EMAIL_VERIFICATION && !user.emailVerifiedAt) {
       throw new AppError(403, "Email not verified");
     }
+
+    if (cityId != null && user.role === "TECHNICIAN") {
+      await this.users.setCityId(user.id, cityId);
+    }
+
     return this.issueToken(user);
   }
 

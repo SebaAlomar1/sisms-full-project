@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAppSelector } from "./useAppSelector";
 import { adminZoneForUser } from "../utils/authPaths";
+import { isNotificationDashboardPath, shouldShowNotificationToast } from "../utils/notificationScope";
 import { useSocket } from "../socket/SocketProvider";
 import { playNotificationSound } from "../utils/notificationSound";
 
@@ -27,8 +29,10 @@ function shouldPlaySound(payload?: NotificationPayload): boolean {
 export function useRealtimeAlerts(enabled = true) {
   const { socket, connected } = useSocket();
   const qc = useQueryClient();
+  const location = useLocation();
   const user = useAppSelector((s) => s.auth.user);
   const isSystemAdmin = user ? adminZoneForUser(user) === "system" : false;
+  const onDashboard = user ? isNotificationDashboardPath(location.pathname, user) : false;
   const [toasts, setToasts] = useState<ToastAlert[]>([]);
 
   const dismissToast = (id: string) => {
@@ -64,17 +68,20 @@ export function useRealtimeAlerts(enabled = true) {
     };
 
     const onNotification = (payload: NotificationPayload) => {
-      invalidateDashboard();
+      if (onDashboard) {
+        invalidateDashboard();
+      }
+      if (!user || !shouldShowNotificationToast(user, location.pathname, payload)) return;
       if (shouldPlaySound(payload)) playNotificationSound();
       pushToast(payload);
     };
 
     const onIncidentCreated = () => {
-      invalidateDashboard();
+      if (onDashboard) invalidateDashboard();
     };
 
     const onIncidentUpdated = () => {
-      invalidateDashboard();
+      if (onDashboard) invalidateDashboard();
     };
 
     const onCityRequest = () => {
@@ -105,7 +112,7 @@ export function useRealtimeAlerts(enabled = true) {
       socket.off("city-request:new", onCityRequest);
       socket.off("city-request:resolved", onCityRequest);
     };
-  }, [socket, connected, enabled, isSystemAdmin, qc]);
+  }, [socket, connected, enabled, isSystemAdmin, onDashboard, location.pathname, user, qc]);
 
   return { toasts, dismissToast };
 }

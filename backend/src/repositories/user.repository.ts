@@ -1,5 +1,5 @@
 import type { Prisma, Role, User } from "@prisma/client";
-import { STAFF_APPROVER_EMAIL } from "../domain/admin-zones.js";
+import { isSystemAdmin, STAFF_APPROVER_EMAIL } from "../domain/admin-zones.js";
 import { prisma } from "../lib/prisma.js";
 
 export class UserRepository {
@@ -58,6 +58,13 @@ export class UserRepository {
     });
   }
 
+  async setCityId(userId: string, cityId: number): Promise<void> {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { cityId },
+    });
+  }
+
   async markEmailVerified(userId: string): Promise<void> {
     await prisma.user.update({
       where: { id: userId },
@@ -70,6 +77,14 @@ export class UserRepository {
       where: { id: userId },
       data: { passwordHash },
     });
+  }
+
+  async listStaffApproverIds(): Promise<string[]> {
+    const rows = await prisma.user.findMany({
+      where: { role: "ADMIN" },
+      select: { id: true, email: true },
+    });
+    return rows.filter((r) => !isSystemAdmin(r)).map((r) => r.id);
   }
 
   async listIdsByRole(role: Role): Promise<string[]> {

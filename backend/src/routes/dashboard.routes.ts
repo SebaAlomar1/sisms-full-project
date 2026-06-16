@@ -7,7 +7,7 @@ import { DashboardService } from "../services/dashboard.service.js";
 import { z } from "zod";
 
 const summaryQuerySchema = z.object({
-  cityId: z.coerce.number().int().positive(),
+  cityId: z.coerce.number().int().positive().optional(),
 });
 
 export function createDashboardRouter(dashboardService: DashboardService): Router {

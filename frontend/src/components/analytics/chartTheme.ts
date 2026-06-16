@@ -68,7 +68,7 @@ export function useChartTheme(): ChartTheme {
         fontFamily: "inherit",
       },
       axisTick: { fill: t.textSecondary, fontSize: CHART_LAYOUT.fontSize.axis, fontWeight: 500 },
-      cursorFill: isDark ? "rgba(139,184,219,0.12)" : "rgba(26,74,115,0.08)",
+      cursorFill: isDark ? "rgba(133,188,232,0.12)" : "rgba(21,64,104,0.08)",
       shadowFilter: "url(#sisms-chart-shadow)",
     };
   }, [isDark]);
@@ -80,12 +80,12 @@ export function departmentBarColor(index: number): string {
     palette.brand.interactive,
     palette.secondary,
     palette.brand.accent,
-    "#1F7A72",
+    palette.brand.teal,
     palette.success,
     "#3D6A9E",
     palette.warning,
-    "#5B94C7",
-    "#64748B",
+    palette.brand.gold,
+    palette.light.textMuted,
   ];
   return colors[index % colors.length]!;
 }

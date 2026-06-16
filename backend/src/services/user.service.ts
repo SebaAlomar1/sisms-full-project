@@ -2,9 +2,13 @@ import type { Role } from "@prisma/client";
 import { AppError } from "../errors/AppError.js";
 import bcrypt from "bcryptjs";
 import { UserRepository } from "../repositories/user.repository.js";
+import { CityRepository } from "../repositories/city.repository.js";
 
 export class UserService {
-  constructor(private readonly users: UserRepository) {}
+  constructor(
+    private readonly users: UserRepository,
+    private readonly cities: CityRepository
+  ) {}
 
   async getProfile(userId: string) {
     const user = await this.users.findById(userId);
@@ -14,6 +18,16 @@ export class UserService {
     const { passwordHash: _pw, ...rest } = user;
     void _pw;
     return rest;
+  }
+
+  /** Persist the city chosen at login (or synced from profile) for incident scoping. */
+  async updateSessionCity(userId: string, cityId: number) {
+    const city = await this.cities.findById(cityId);
+    if (!city || !city.isActive) {
+      throw new AppError(400, "Invalid city");
+    }
+    await this.users.setCityId(userId, cityId);
+    return { cityId };
   }
 
   async listTechnicians() {

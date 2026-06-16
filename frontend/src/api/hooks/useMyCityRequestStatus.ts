@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type Query } from "@tanstack/react-query";
 import { api } from "../axios";
 
 export type MyCityRequestStatus = {
@@ -9,7 +9,13 @@ export type MyCityRequestStatus = {
   createdAt?: string;
 };
 
-export function useMyCityRequestStatus(options?: { enabled?: boolean; refetchInterval?: number | false }) {
+export function useMyCityRequestStatus(options?: {
+  enabled?: boolean;
+  refetchInterval?:
+    | number
+    | false
+    | ((query: Query<MyCityRequestStatus>) => number | false | undefined);
+}) {
   return useQuery({
     queryKey: ["myCityRequestStatus"],
     queryFn: async () => {

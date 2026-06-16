@@ -17,6 +17,10 @@ const updateRoleSchema = z.object({
   role: z.enum(["EMPLOYEE", "TECHNICIAN", "ADMIN"]),
 });
 
+const updateSessionCitySchema = z.object({
+  cityId: z.coerce.number().int().positive(),
+});
+
 export function createUsersRouter(userService: UserService): Router {
   const router = Router();
 
@@ -28,6 +32,21 @@ export function createUsersRouter(userService: UserService): Router {
       next(e);
     }
   });
+
+  router.patch(
+    "/me/city",
+    authMiddleware,
+    requireRoles("EMPLOYEE", "TECHNICIAN", "ADMIN"),
+    validateBody(updateSessionCitySchema),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const result = await userService.updateSessionCity(req.user!.sub, req.body.cityId);
+        res.json(result);
+      } catch (e) {
+        next(e);
+      }
+    }
+  );
 
   router.get(
     "/technicians",

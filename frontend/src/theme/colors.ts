@@ -1,22 +1,24 @@
 /** JS-accessible palette (charts, programmatic use). Matches tokens.css. */
 
 export const palette = {
-  primary: "#1A4A73",
-  primaryHover: "#2563A8",
+  primary: "#154068",
+  primaryHover: "#1D5A94",
   onPrimary: "#FFFFFF",
-  secondary: "#3B7BB5",
-  accent: "#8BB8DB",
-  success: "#0F6E42",
+  secondary: "#2D74B8",
+  accent: "#85BCE8",
+  success: "#0D7A47",
   warning: "#B45309",
-  error: "#B42318",
+  error: "#C62828",
   brand: {
-    dark: "#0B1F33",
-    secondary: "#132F4C",
+    dark: "#071525",
+    secondary: "#0E2842",
     border: "#CBD5E1",
-    interactive: "#2563A8",
-    helper: "#8BB8DB",
-    accent: "#5B94C7",
-    light: "#F4F8FB",
+    interactive: "#1D5A94",
+    helper: "#85BCE8",
+    accent: "#4D96D4",
+    light: "#F0F7FD",
+    teal: "#1A7A72",
+    gold: "#B8860B",
   },
   dark: {
     bgMain: "#0B1220",
@@ -47,7 +49,7 @@ export const incidentStatusColors: Record<string, string> = {
   PENDING_ROUTING: "#3D6A9E",
   WAITING_PARTS: palette.warning,
   WAITING_OTHER_ENTITY: palette.light.textSecondary,
-  TRANSFERRED_TO_OTHER_DEPT: "#1F7A72",
+  TRANSFERRED_TO_OTHER_DEPT: palette.brand.teal,
   PARTIALLY_PROCESSED: "#7A6510",
   CANCELLED_BY_CITIZEN: palette.light.textMuted,
   UNPROCESSABLE: palette.error,
@@ -56,3 +58,14 @@ export const incidentStatusColors: Record<string, string> = {
   DELAYED: "#C2410C",
   CLOSED_WITHOUT_SOLUTION: palette.light.textMuted,
 };
+
+/** Chart series palette — ordered for dashboards */
+export const chartSeriesColors = [
+  palette.brand.interactive,
+  palette.secondary,
+  palette.brand.accent,
+  palette.brand.teal,
+  palette.success,
+  palette.warning,
+  palette.brand.gold,
+] as const;

@@ -233,27 +233,30 @@ export class IncidentService {
   }
 
   async listForUser(userId: string, role: Role, filters: IncidentListFilters) {
+    const scoped = role === "TECHNICIAN" ? { ...filters, cityId: undefined } : filters;
     if (role === "ADMIN") {
-      return this.incidents.listForAdmin(filters);
+      return this.incidents.listForAdmin(scoped);
     }
     if (role === "TECHNICIAN") {
-      return this.incidents.listForTechnician(userId, filters);
+      return this.incidents.listForTechnician(userId, scoped);
     }
-    return this.incidents.listForEmployee(userId, filters);
+    return this.incidents.listForEmployee(userId, scoped);
   }
 
   async listPageForUser(userId: string, role: Role, params: IncidentListPageParams) {
+    const scoped = role === "TECHNICIAN" ? { ...params, cityId: undefined } : params;
     if (role === "ADMIN") {
-      return this.incidents.listPageForAdmin(params);
+      return this.incidents.listPageForAdmin(scoped);
     }
     if (role === "TECHNICIAN") {
-      return this.incidents.listPageForTechnician(userId, params);
+      return this.incidents.listPageForTechnician(userId, scoped);
     }
-    return this.incidents.listPageForEmployee(userId, params);
+    return this.incidents.listPageForEmployee(userId, scoped);
   }
 
   async listRecentForUser(userId: string, role: Role, limit = 8, cityId?: number) {
-    return this.incidents.listRecentForUser(userId, role, limit, cityId);
+    const scopedCityId = role === "TECHNICIAN" ? undefined : cityId;
+    return this.incidents.listRecentForUser(userId, role, limit, scopedCityId);
   }
 
   async getDetailForUser(incidentId: number, userId: string, role: Role) {

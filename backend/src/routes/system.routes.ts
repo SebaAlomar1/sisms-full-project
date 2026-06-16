@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { Router } from "express";
 import { z } from "zod";
+import { isValidArabicCityName } from "../domain/city-names.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { requireRoles } from "../middleware/rbac.middleware.js";
 import { requireSystemAdmin } from "../middleware/system-admin.middleware.js";
@@ -21,9 +22,21 @@ const monthlyOverviewQuerySchema = z.object({
 });
 
 const createCitySchema = z.union([
-  z.object({ name: z.string().trim().min(1).max(120) }),
   z.object({
-    nameAr: z.string().trim().min(1).max(120),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .refine(isValidArabicCityName, { message: "City name must be Arabic only" }),
+  }),
+  z.object({
+    nameAr: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .refine(isValidArabicCityName, { message: "Arabic city name is required" }),
     nameEn: z.string().trim().min(1).max(120),
     code: z.string().trim().min(2).max(32).optional(),
   }),
@@ -210,7 +223,11 @@ export function createSystemRouter(
     authMiddleware,
     async (req: Request, res: Response, next: NextFunction) => {
       try {
-        const list = await notifications.listUnreadForUser(req.user!.sub);
+        const list = await notifications.listUnreadForUserScoped(
+          req.user!.sub,
+          req.user!.role,
+          req.user!.email ?? ""
+        );
         res.json(list);
       } catch (e) {
         next(e);

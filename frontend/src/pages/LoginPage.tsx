@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 import { useForm } from "react-hook-form";
 import axios from "axios";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -27,7 +28,7 @@ import {
 import { formatCityAuthError } from "../utils/formatCityAuthError";
 import { homePathForUser, resolvePostLoginPath } from "../utils/authPaths";
 import { isCityNotListed } from "../constants/city";
-import { useSyncValidatedCityToForm } from "../hooks/useSyncValidatedCityToForm";
+import { persistSessionCityToProfile } from "../api/sessionCity";
 import {
   existingCityNoticeText,
   findCityById,
@@ -81,18 +82,25 @@ export function LoginPage() {
     },
   });
 
-  useSyncValidatedCityToForm(setValue, getValues);
-
   const isPendingCitizen =
     sessionStatus === "authenticated" && Boolean(sessionUser) && sessionUser!.role !== "ADMIN";
 
   const cityStatus = useMyCityRequestStatus({
     enabled: isPendingCitizen,
-    refetchInterval: isPendingCitizen ? 12_000 : false,
+    refetchInterval: (query) =>
+      query.state.data?.status === "pending" ? 12_000 : false,
   });
 
   const showWaitingPanel = isPendingCitizen && cityStatus.data?.status === "pending";
   const showWaitingLoading = isPendingCitizen && cityStatus.isLoading && !cityStatus.data;
+
+  const prevCityRequestStatusRef = useRef<string | null>(null);
+
+  /** Drop stale city from a previous browser session when the user is logged out. */
+  useEffect(() => {
+    if (sessionStatus !== "unauthenticated") return;
+    dispatch(clearSelectedCity());
+  }, [sessionStatus, dispatch]);
 
   const { socket, connected } = useSocket();
 
@@ -113,18 +121,38 @@ export function LoginPage() {
   useEffect(() => {
     if (!sessionUser || !isPendingCitizen || cityStatus.isLoading || !cityStatus.data) return;
 
-    if (cityStatus.data.status === "approved" && cityStatus.data.createdCityId) {
-      dispatch(setSelectedCity(cityStatus.data.createdCityId));
+    const previous = prevCityRequestStatusRef.current;
+    const current = cityStatus.data.status;
+    prevCityRequestStatusRef.current = current;
+
+    // Only act during the "waiting for new city approval" flow — not on old approved requests.
+    const inWaitingFlow = previous === "pending" || showWaitingPanel || showWaitingLoading;
+
+    if (current === "approved" && cityStatus.data.createdCityId && inWaitingFlow) {
+      flushSync(() => {
+        dispatch(setSelectedCity(cityStatus.data!.createdCityId!));
+      });
+      void persistSessionCityToProfile(cityStatus.data.createdCityId);
       void qc.invalidateQueries({ queryKey: ["cities"] });
       navigate(homePathForUser(sessionUser), { replace: true });
       return;
     }
 
-    if (cityStatus.data.status === "rejected") {
+    if (current === "rejected" && inWaitingFlow) {
       void signOut(dispatch);
       navigate("/login", { replace: true, state: { cityRejected: true } });
     }
-  }, [cityStatus.data, cityStatus.isLoading, dispatch, navigate, qc, sessionUser, isPendingCitizen]);
+  }, [
+    cityStatus.data,
+    cityStatus.isLoading,
+    dispatch,
+    navigate,
+    qc,
+    sessionUser,
+    isPendingCitizen,
+    showWaitingPanel,
+    showWaitingLoading,
+  ]);
 
   const postLoginPath = useCallback(
     (authUser: AuthUser) => {
@@ -183,7 +211,17 @@ export function LoginPage() {
           const user = postAuthUserRef.current;
           postAuthUserRef.current = null;
           const sessionCityId = Number(getValues().cityId);
-          dispatch(setSelectedCity(sessionCityId));
+          flushSync(() => {
+            dispatch(setSelectedCity(sessionCityId));
+          });
+          try {
+            await persistSessionCityToProfile(sessionCityId);
+          } catch {
+            /* non-blocking */
+          }
+          flushSync(() => {
+            dispatch(setCredentials({ user }));
+          });
           setSuccessMessage(t("auth.loginSuccess"));
           const target = postLoginPath(user);
           window.setTimeout(() => {
@@ -226,14 +264,28 @@ export function LoginPage() {
         }
       }
 
+      const loginPayload: { email: string; password: string; cityId?: number } = {
+        email: values.loginIdentifier.trim(),
+        password: values.password,
+      };
+      if (!isCityNotListed(values.cityId)) {
+        const pickedCityId = Number(values.cityId);
+        if (Number.isFinite(pickedCityId) && pickedCityId > 0) {
+          loginPayload.cityId = pickedCityId;
+        }
+      }
+
       const { data } = await api.post<{ user: AuthUser }>(
         "/api/auth/login",
-        { email: values.loginIdentifier.trim(), password: values.password },
+        loginPayload,
         { headers: { Accept: "application/json", "Content-Type": "application/json" } }
       );
-      dispatch(setCredentials({ user: data.user }));
+
       const cityResult = await applyCityAfterAuth(values.cityId, values.requestedCityName);
       if (cityResult.pending) {
+        flushSync(() => {
+          dispatch(setCredentials({ user: data.user }));
+        });
         void qc.invalidateQueries({ queryKey: ["myCityRequestStatus"] });
         navigate("/login", { replace: true });
         loginInFlightRef.current = false;
@@ -242,6 +294,9 @@ export function LoginPage() {
       }
 
       if (cityResult.matchedExisting) {
+        flushSync(() => {
+          dispatch(setCredentials({ user: data.user }));
+        });
         postAuthUserRef.current = data.user;
         const matchedCity =
           (await findCityById(qc, cityResult.sessionCityId)) ??
@@ -258,7 +313,17 @@ export function LoginPage() {
         return;
       }
 
-      dispatch(setSelectedCity(cityResult.sessionCityId));
+      flushSync(() => {
+        dispatch(setSelectedCity(cityResult.sessionCityId));
+      });
+      try {
+        await persistSessionCityToProfile(cityResult.sessionCityId);
+      } catch {
+        /* non-blocking */
+      }
+      flushSync(() => {
+        dispatch(setCredentials({ user: data.user }));
+      });
       setSuccessMessage(t("auth.loginSuccess"));
       const target = postLoginPath(data.user);
       window.setTimeout(() => {
@@ -374,9 +439,13 @@ export function LoginPage() {
           existingCityNotice={existingCityNotice}
           onCityChange={(v) => {
             setValue("cityId", v, { shouldValidate: true, shouldDirty: true });
-            if (v.trim()) {
+            if (v.trim() && !isCityNotListed(v)) {
+              const id = Number(v);
+              if (Number.isFinite(id) && id > 0) {
+                dispatch(setSelectedCity(id));
+              }
               setCityValidationActive(false);
-            } else {
+            } else if (!v.trim()) {
               dispatch(clearSelectedCity());
             }
             clearExistingCityConfirm();

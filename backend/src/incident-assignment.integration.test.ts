@@ -84,6 +84,17 @@ describe("Public-emergency workflow: pending → approved → closed", () => {
     expect(approveRes.body.technicianId).toBe(agency!.id);
     expect(approveRes.body.serviceDepartmentId).toBe(electricityDept!.id);
 
+    // Agency queue is scoped by assignment, not the dashboard city filter.
+    const wrongCity = await prisma.city.findFirst({
+      where: { code: { not: "DAMASCUS" }, isActive: true },
+    });
+    const agencyRecent = await request(app)
+      .get("/api/incidents/recent")
+      .query(wrongCity ? { limit: 50, cityId: wrongCity.id } : { limit: 50 })
+      .set("Authorization", `Bearer ${agencyToken}`);
+    expect(agencyRecent.status).toBe(200);
+    expect((agencyRecent.body as { id: number }[]).map((r) => r.id)).toContain(incidentId);
+
     // 5. Agency closes the report with a resolution summary.
     const closeRes = await request(app)
       .patch(`/api/incidents/${incidentId}/status`)

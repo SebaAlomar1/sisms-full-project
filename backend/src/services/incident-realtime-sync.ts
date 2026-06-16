@@ -24,8 +24,8 @@ export async function broadcastIncidentUpdate(
   const targets = new Set<string>();
   targets.add(incident.creatorId);
   if (incident.technicianId) targets.add(incident.technicianId);
-  const adminIds = await users.listIdsByRole("ADMIN");
-  for (const id of adminIds) targets.add(id);
+  const approverIds = await users.listStaffApproverIds();
+  for (const id of approverIds) targets.add(id);
   if (actorId) targets.add(actorId);
 
   for (const uid of targets) {

@@ -175,10 +175,11 @@ export class IncidentRepository {
         : role === "TECHNICIAN"
           ? technicianIncidentWhere(userId)
           : { creatorId: userId };
+    const scopeByCity = role !== "TECHNICIAN" && cityId != null;
     return prisma.incident.findMany({
       where: {
         ...base,
-        ...(cityId != null ? { cityId } : {}),
+        ...(scopeByCity ? { cityId } : {}),
       },
       orderBy: { createdAt: "desc" },
       take: limit,

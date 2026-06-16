@@ -7,6 +7,7 @@ export const CITY_CODES = [
   "HAMA",
   "LATAKIA",
   "TARTUS",
+  "DEIR_EZ_ZOR",
 ] as const;
 
 export type CityCode = (typeof CITY_CODES)[number];
@@ -25,6 +26,7 @@ export const CITIES_SEED: {
   { code: "HAMA", nameAr: "حماة", nameEn: "Hama", sortOrder: 5 },
   { code: "LATAKIA", nameAr: "اللاذقية", nameEn: "Latakia", sortOrder: 6 },
   { code: "TARTUS", nameAr: "طرطوس", nameEn: "Tartus", sortOrder: 7 },
+  { code: "DEIR_EZ_ZOR", nameAr: "دير الزور", nameEn: "Deir Ez-Zor", sortOrder: 8 },
 ];
 
 export function cityLabel(

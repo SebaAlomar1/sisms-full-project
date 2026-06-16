@@ -183,11 +183,22 @@ describe("System smoke", () => {
 
     expect(Array.isArray(res.body)).toBe(true);
 
-    expect(res.body.length).toBeGreaterThanOrEqual(7);
+    expect(res.body.length).toBeGreaterThanOrEqual(8);
 
     const namesAr = (res.body as { nameAr: string }[]).map((c) => c.nameAr);
 
-    expect(namesAr).toEqual(expect.arrayContaining(["إدلب", "حلب", "دمشق", "حمص", "حماة", "اللاذقية", "طرطوس"]));
+    expect(namesAr).toEqual(
+      expect.arrayContaining([
+        "إدلب",
+        "حلب",
+        "دمشق",
+        "حمص",
+        "حماة",
+        "اللاذقية",
+        "طرطوس",
+        "دير الزور",
+      ])
+    );
 
   });
 
@@ -198,22 +209,22 @@ describe("System smoke", () => {
     const agent = await loginAgent(app, "admin@sisms.local");
 
     const suffix = Date.now();
-
     const createRes = await agent.post("/api/system/cities").send({
-
-      name: `Test City ${suffix}`,
-
+      nameAr: "سويداء",
+      nameEn: `As Suwayda ${suffix}`,
     });
 
     expect(createRes.status).toBe(201);
 
-    expect(createRes.body).toMatchObject({ nameEn: `Test City ${suffix}` });
+    expect(createRes.body).toMatchObject({ nameAr: "سويداء", nameEn: `As Suwayda ${suffix}` });
 
     const listRes = await request(app).get("/api/cities");
 
-    const names = (listRes.body as { id: number; nameEn: string }[]).map((c) => c.nameEn);
+    const namesAr = (listRes.body as { id: number; nameAr: string }[]).map((c) => c.nameAr);
 
-    expect(names).toContain(`Test City ${suffix}`);
+    expect(namesAr).toContain("سويداء");
+
+    await prisma.city.updateMany({ where: { nameAr: "سويداء" }, data: { isActive: false } });
 
   });
 
@@ -285,9 +296,9 @@ describe("System smoke", () => {
 
   it("does not create a duplicate city request when the city already exists", async () => {
 
+    const letters = "ابتثجحخدذرزسشصضطظعغفقكلمنهوي";
     const suffix = Date.now();
-
-    const requestedName = `Approved City ${suffix}`;
+    const requestedName = `بلدة ${letters[suffix % letters.length]!}${letters[Math.floor(suffix / 29) % letters.length]!}${letters[Math.floor(suffix / 841) % letters.length]!}`;
 
     const testUser = await prisma.user.findUnique({ where: { email: "user@sisms.local" } });
 
@@ -370,6 +381,11 @@ describe("System smoke", () => {
     );
 
     expect(duplicate).toHaveLength(0);
+
+    await prisma.city.updateMany({
+      where: { nameAr: requestedName },
+      data: { isActive: false },
+    });
 
   });
 

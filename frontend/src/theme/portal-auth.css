@@ -30,6 +30,8 @@
 }
 
 .portal-auth-aside {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -38,6 +40,21 @@
   background: var(--gradient-header);
   color: #ffffff;
   border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+
+.portal-auth-aside::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: var(--gradient-header-mesh);
+  opacity: 0.9;
+}
+
+.portal-auth-aside > * {
+  position: relative;
+  z-index: 1;
 }
 
 @media (min-width: 1024px) {

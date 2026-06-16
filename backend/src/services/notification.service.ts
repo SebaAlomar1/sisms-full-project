@@ -1,4 +1,4 @@
-import type { Incident, NotificationType } from "@prisma/client";
+import type { Incident } from "@prisma/client";
 import { NotificationRepository } from "../repositories/notification.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import type { IRealTimeEmitter } from "./realtime/IRealTimeEmitter.js";
@@ -39,22 +39,16 @@ export class NotificationService {
   }
 
   async onIncidentCreated(incident: Incident): Promise<void> {
-    // New citizen report → ping the approver pool (ADMIN role = "موظف").
-    const adminIds = await this.users.listIdsByRole("ADMIN");
-    const targets = new Set<string>(adminIds);
-    if (incident.technicianId) {
-      targets.add(incident.technicianId);
-    }
-    const targetList = [...targets];
+    const approverIds = await this.users.listStaffApproverIds();
     await this.sendToUsers(
-      targetList,
+      approverIds,
       `New incident #${incident.id}: "${incident.title}"`,
       "INCIDENT_CREATED",
       incident.id,
       { sound: true }
     );
     const createdPayload = { incidentId: incident.id, title: incident.title };
-    for (const uid of targetList) {
+    for (const uid of approverIds) {
       this.realtime.emitToUser(uid, "incident:created", createdPayload);
     }
   }
@@ -105,11 +99,10 @@ export class NotificationService {
         { sound: true }
       );
     }
-    const adminIds = await this.users.listIdsByRole("ADMIN");
-    const adminTargets = adminIds.filter((id) => id !== actorId);
-    if (adminTargets.length > 0) {
+    const approverIds = (await this.users.listStaffApproverIds()).filter((id) => id !== actorId);
+    if (approverIds.length > 0) {
       await this.sendToUsers(
-        adminTargets,
+        approverIds,
         `Incident #${incident.id} closed by the assigned agency.`,
         "STATUS_CHANGED",
         incident.id
@@ -125,8 +118,8 @@ export class NotificationService {
     if (incident.technicianId && incident.technicianId !== actorId) {
       targets.add(incident.technicianId);
     }
-    const adminIds = await this.users.listIdsByRole("ADMIN");
-    for (const id of adminIds) {
+    const approverIds = await this.users.listStaffApproverIds();
+    for (const id of approverIds) {
       if (id !== actorId) targets.add(id);
     }
     await this.sendToUsers(
@@ -164,6 +157,8 @@ export class NotificationService {
 
   async onEscalation(incident: Incident, message: string, adminIds: string[]): Promise<void> {
     const targets = new Set<string>(adminIds);
+    const staffIds = await this.users.listStaffApproverIds();
+    for (const id of staffIds) targets.add(id);
     targets.add(incident.creatorId);
     if (incident.technicianId) {
       targets.add(incident.technicianId);

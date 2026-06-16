@@ -63,13 +63,19 @@ export function useDepartmentPriorityPerformance(cityId: number | null) {
 }
 
 /** Role-scoped KPIs + chart series for employees and technicians (`GET /api/dashboard/summary`). */
-export function useDashboardSummary(cityId: number | null) {
+export function useDashboardSummary(
+  cityId: number | null,
+  options?: { cityScoped?: boolean }
+) {
+  const cityScoped = options?.cityScoped !== false;
   return useQuery({
-    queryKey: ["dashboardSummary", cityId],
+    queryKey: ["dashboardSummary", cityId, cityScoped],
     queryFn: async () => {
-      const { data } = await api.get("/api/dashboard/summary", { params: { cityId } });
+      const { data } = await api.get("/api/dashboard/summary", {
+        params: cityId != null ? { cityId } : {},
+      });
       return data;
     },
-    enabled: cityId != null,
+    enabled: cityScoped ? cityId != null : true,
   });
 }

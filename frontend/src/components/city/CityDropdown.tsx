@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, HelpCircle, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CITY_NOT_LISTED } from "../../constants/city";
+import { cityAuthLabel, dedupeCitiesByNormalizedName, filterCitiesForAuthPicker } from "../../utils/cityDisplay";
 import { cityLabel, useCities, type CityRow } from "../../api/hooks/useCities";
 import { easeOutExpo } from "../../theme/motion";
 
@@ -44,8 +45,10 @@ export function CityDropdown({
   ariaDescribedBy,
 }: CityDropdownProps) {
   const { t, i18n } = useTranslation();
+  const isAuth = variant === "auth";
   const citiesQuery = useCities();
-  const cities = citiesQuery.data ?? [];
+  const rawCities = citiesQuery.data ?? [];
+  const cities = isAuth ? filterCitiesForAuthPicker(rawCities) : dedupeCitiesByNormalizedName(rawCities);
   const reactId = useId();
   const listId = `city-dropdown-${reactId.replace(/:/g, "")}`;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -67,12 +70,12 @@ export function CityDropdown({
   const selectedLabel = isNotListed
     ? t("city.notListed")
     : selectedCity
-      ? cityLabel(selectedCity, i18n.language)
+      ? isAuth
+        ? cityAuthLabel(selectedCity)
+        : cityLabel(selectedCity, i18n.language)
       : citiesQuery.isLoading
         ? t("city.loading")
         : t("city.selectPlaceholder");
-
-  const isAuth = variant === "auth";
 
   const updateMenuPosition = () => {
     const el = triggerRef.current;
@@ -315,7 +318,9 @@ export function CityDropdown({
                       >
                         <MapPin className="h-3.5 w-3.5" aria-hidden />
                       </span>
-                      <span className="min-w-0 flex-1 truncate">{cityLabel(city, i18n.language)}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {isAuth ? cityAuthLabel(city) : cityLabel(city, i18n.language)}
+                      </span>
                       <AnimatePresence>
                         {active ? (
                           <motion.span

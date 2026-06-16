@@ -80,8 +80,8 @@ export function buildDependencies(io: SocketServer | null): AppDependencies {
   const notificationService = new NotificationService(notificationRepo, realtime, userRepo);
   const mail = new EmailService(resolvePublicAppUrl());
   const authTokenRepo = new AuthTokenRepository();
-  const authService = new AuthService(userRepo, authTokenRepo, mail);
-  const userService = new UserService(userRepo);
+  const authService = new AuthService(userRepo, authTokenRepo, mail, cityRepo);
+  const userService = new UserService(userRepo, cityRepo);
   const slaPolicyService = new SlaPolicyService(slaPolicyRepo);
   const aiAnalysisService = new AiAnalysisService(
     aiRepo,

@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import type { City } from "@prisma/client";
 import { Role } from "@prisma/client";
 import { agencyEmail, deptEmailSlug } from "../domain/agency-accounts.js";
-import { deriveCityCode } from "../domain/cities.js";
+import { assertValidArabicCityName, isJunkCityRecord, resolveCityCode } from "../domain/city-names.js";
 import { ORG_DEPARTMENTS_SEED } from "../domain/org-departments.js";
 import { AppError } from "../errors/AppError.js";
 import { prisma } from "../lib/prisma.js";
@@ -171,6 +171,11 @@ export class CityService {
     if (!name) {
       throw new AppError(400, "Requested city name is required");
     }
+    try {
+      assertValidArabicCityName(name);
+    } catch {
+      throw new AppError(400, "Requested city name must be in Arabic");
+    }
 
     const matchedCity = await this.cities.findActiveByRequestedName(name);
     if (matchedCity) {
@@ -240,26 +245,30 @@ export class CityService {
   }
 
   async createCity(input: { nameAr: string; nameEn?: string; code?: string; name?: string }) {
-    const nameAr = (input.nameAr ?? input.name ?? "").trim();
-    const nameEn = (input.nameEn ?? input.name ?? nameAr).trim();
-    if (!nameAr || !nameEn) {
-      throw new AppError(400, "City name is required in Arabic and English");
+    const rawAr = (input.nameAr ?? input.name ?? "").trim();
+    let nameAr: string;
+    try {
+      nameAr = assertValidArabicCityName(rawAr);
+    } catch {
+      throw new AppError(400, "City Arabic name is required and must use Arabic letters only");
     }
 
-    let code = (input.code?.trim().toUpperCase() || deriveCityCode(nameEn)).replace(/[^A-Z0-9_]/g, "_");
-    if (!code) code = "CITY";
+    const nameEn = (input.nameEn ?? input.name ?? nameAr).trim();
+    if (!nameEn) {
+      throw new AppError(400, "City English name is required");
+    }
+    if (isJunkCityRecord({ code: input.code ?? "", nameAr, nameEn })) {
+      throw new AppError(400, "City name is not allowed");
+    }
+
+    let code = resolveCityCode(nameAr, nameEn, input.code);
 
     const existingCode = await this.cities.findByCode(code);
     if (existingCode) {
       throw new AppError(409, "A city with this code already exists");
     }
 
-    const duplicateName = await prisma.city.findFirst({
-      where: {
-        isActive: true,
-        OR: [{ nameAr }, { nameEn: { equals: nameEn, mode: "insensitive" } }],
-      },
-    });
+    const duplicateName = await this.cities.findActiveByRequestedName(nameAr);
     if (duplicateName) {
       throw new AppError(409, "A city with this name already exists");
     }

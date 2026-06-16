@@ -4,6 +4,7 @@ import request from "supertest";
 
 import { createExpressApp } from "./app.js";
 import { buildDependencies } from "./bootstrap/container.js";
+import { prisma } from "./lib/prisma.js";
 import { DEMO_ACCOUNT_ROLES } from "./test/ensureDemoUsers.js";
 
 describe("Auth login", () => {
@@ -44,6 +45,27 @@ describe("Auth login", () => {
 
     const me = await agent.get("/api/users/me");
     expect(me.status).toBe(401);
+  });
+
+  it("maps agency login to the city selected at login (telecom + Aleppo)", async () => {
+    const aleppo = await prisma.city.findFirst({ where: { code: "ALEPPO" } });
+    expect(aleppo).toBeTruthy();
+
+    const agent = request.agent(app);
+    const res = await agent.post("/api/auth/login").send({
+      email: "agency-telecom@sisms.local",
+      password: "Password123!",
+      cityId: aleppo!.id,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.role).toBe("TECHNICIAN");
+    expect(res.body.user.email).toBe("agency-telecom-aleppo@sisms.local");
+
+    const me = await agent.get("/api/users/me");
+    expect(me.status).toBe(200);
+    expect(me.body.email).toBe("agency-telecom-aleppo@sisms.local");
+    expect(me.body.cityId).toBe(aleppo!.id);
   });
 });
 

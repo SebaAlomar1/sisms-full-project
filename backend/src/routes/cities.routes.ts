@@ -1,12 +1,20 @@
 import type { Request, Response, NextFunction } from "express";
 import { Router } from "express";
 import { z } from "zod";
+import { isValidArabicCityName } from "../domain/city-names.js";
 import { authMiddleware } from "../middleware/auth.middleware.js";
 import { validateBody } from "../middleware/validate.middleware.js";
 import type { CityService } from "../services/city.service.js";
 
+const arabicCityNameField = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .refine(isValidArabicCityName, { message: "City name must be Arabic only" });
+
 const missingCitySchema = z.object({
-  requestedCityName: z.string().trim().min(1).max(120),
+  requestedCityName: arabicCityNameField,
 });
 
 export function createCitiesRouter(cities: CityService): Router {

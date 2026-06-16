@@ -89,7 +89,7 @@ export const publicBrandTagline =
   "hidden truncate type-caption text-text-secondary xl:block";
 
 export const brandMarkLg =
-  "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[image:var(--gradient-brand)] type-card-title font-bold text-[color:var(--on-primary)] shadow-glow ring-2 ring-[color:var(--border)]";
+  "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[image:var(--gradient-brand)] type-card-title font-bold text-[color:var(--on-primary)] shadow-glow ring-2 ring-[color:var(--palette-300)]/40";
 
 export const publicBackdropFooter =
   "relative z-10 border-t border-border bg-surface/90 py-12 type-small text-text-secondary backdrop-blur-md dark:border-white/10 dark:bg-[color:var(--palette-900)]/88 dark:text-white/75";
@@ -157,9 +157,9 @@ export const bodyText = typeBody;
 export const mutedText = `${typeSmall} text-text-secondary`;
 
 /* Surfaces */
-export const card = `relative overflow-hidden rounded-[var(--radius-xl)] border border-border/80 bg-surface/95 shadow-card backdrop-blur-sm ${transition}`;
+export const card = `relative overflow-hidden rounded-[var(--radius-xl)] border border-border/70 bg-surface/98 shadow-card backdrop-blur-sm ${transition}`;
 export const cardPadding = `${card} p-5 sm:p-6`;
-export const cardInteractive = `${card} hover:border-primary/25 hover:shadow-card-hover`;
+export const cardInteractive = `${card} hover:border-primary/30 hover:shadow-card-hover hover:-translate-y-0.5`;
 
 export const kpiCard =
   "stat-card relative overflow-hidden rounded-3xl border border-border bg-surface p-6 shadow-card transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] dark:bg-[image:var(--gradient-stat-card)]";
@@ -241,7 +241,7 @@ export const select = input;
 /* Buttons */
 const btnBase = `inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] px-5 py-2.5 type-button shadow-sm ${transition} disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
 
-export const btnPrimary = `${btnBase} bg-primary text-[color:var(--on-primary)] hover:bg-primary-hover hover:shadow-card-hover`;
+export const btnPrimary = `${btnBase} btn-brand-gradient text-[color:var(--on-primary)] hover:brightness-[1.03] active:scale-[0.98]`;
 
 export const btnSecondary = `${btnBase} border border-border bg-surface text-text-main hover:border-primary/35 hover:bg-primary-soft hover:text-primary`;
 
@@ -312,7 +312,7 @@ export const loginSubtitle = `mt-2 text-center ${typeSmall}`;
 export const loginDemoBox = "mt-6 rounded-2xl border border-border/80 bg-bg-secondary/50 p-4";
 
 export const loginSubmitBtn =
-  "login-submit-btn w-full rounded-xl bg-primary py-3 type-button text-[color:var(--on-primary)] shadow-sm transition-all duration-300 hover:bg-primary-hover hover:shadow-card-hover active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+  "login-submit-btn btn-brand-gradient w-full rounded-xl py-3 type-button text-[color:var(--on-primary)] transition-all duration-300 hover:brightness-[1.04] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Shared with register page */
 export const authShell = loginPageShell;

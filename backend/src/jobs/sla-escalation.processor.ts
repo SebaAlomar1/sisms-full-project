@@ -29,11 +29,12 @@ export class SlaEscalationProcessor {
     const eligible = await this.sla.findEligibleForWarning({ now, leadMs });
     if (eligible.length === 0) return;
 
-    const adminIds = await this.users.listIdsByRole("ADMIN");
+    const adminIds = await this.users.listSystemAdminIds();
+    const staffIds = await this.users.listStaffApproverIds();
 
     for (const row of eligible) {
       const incident = row.incident;
-      const targets = new Set<string>(adminIds);
+      const targets = new Set<string>([...staffIds, ...adminIds]);
       targets.add(incident.creatorId);
       if (incident.technicianId) targets.add(incident.technicianId);
 
@@ -46,8 +47,8 @@ export class SlaEscalationProcessor {
     const eligible = await this.sla.findEligibleForEscalation({ now });
     if (eligible.length === 0) return;
 
-    const adminIds = await this.users.listIdsByRole("ADMIN");
-    const actorId = adminIds[0];
+    const systemAdminIds = await this.users.listSystemAdminIds();
+    const actorId = systemAdminIds[0];
 
     for (const row of eligible) {
       const incident = row.incident;
@@ -69,7 +70,7 @@ export class SlaEscalationProcessor {
         );
       }
       const message = `SLA breach: incident #${incident.id} exceeded due time (escalation level ${nextLevel}).`;
-      await this.notifications.onEscalation(incident, message, adminIds);
+      await this.notifications.onEscalation(incident, message, systemAdminIds);
     }
   }
 }

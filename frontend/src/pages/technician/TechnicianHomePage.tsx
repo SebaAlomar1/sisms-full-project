@@ -48,9 +48,9 @@ export function TechnicianHomePage() {
   const citiesQuery = useCities();
   const selectedCity = citiesQuery.data?.find((c) => c.id === cityId);
   const cityName = selectedCity ? cityLabel(selectedCity, i18n.language) : "";
-  const summary = useDashboardSummary(cityId);
+  const summary = useDashboardSummary(cityId, { cityScoped: false });
   const s = summary.data as RoleDashboardSummary | undefined;
-  const incidents = useIncidentsRecent<IncidentRow>(50, cityId);
+  const incidents = useIncidentsRecent<IncidentRow>(50, cityId, { cityScoped: false });
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [departmentFilter, setDepartmentFilter] = useState<string>("ALL");
   const [sortMode, setSortMode] = useState<"smart" | "newest" | "oldest">("smart");

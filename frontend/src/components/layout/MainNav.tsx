@@ -94,7 +94,7 @@ export function MainNav({
           <div className="site-header__zone site-header__zone--tools">
             <HeaderToolbar
               variant="public"
-              showNotifications={isAuthenticated}
+              showNotifications={false}
               accountHref={dashboardHref}
               leading={mobileCta}
               menuButton={

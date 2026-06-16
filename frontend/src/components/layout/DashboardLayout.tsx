@@ -19,6 +19,7 @@ import { PageTransition } from "../motion/PageTransition";
 import { DashboardTopBar } from "../dashboard/DashboardTopBar";
 import { SidebarItem } from "../dashboard/SidebarItem";
 import { useCityScopeSync } from "../../hooks/useCityScopeSync";
+import { useSessionCityFromProfile } from "../../hooks/useSessionCityFromProfile";
 
 export type DashboardNavItem = {
   to: string;
@@ -66,6 +67,7 @@ export function DashboardLayout({
   const iconOnlySidebar = !showSidebarLabels;
 
   useCityScopeSync();
+  useSessionCityFromProfile();
 
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 767px)");

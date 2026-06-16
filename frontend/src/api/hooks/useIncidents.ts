@@ -33,16 +33,25 @@ export function useIncidents(filters?: IncidentsListFilters) {
 }
 
 /** Recent incidents for dashboard widgets. */
-export function useIncidentsRecent<T = unknown>(limit = 8, cityId: number | null = null) {
+export function useIncidentsRecent<T = unknown>(
+  limit = 8,
+  cityId: number | null = null,
+  options?: { cityScoped?: boolean }
+) {
+  const cityScoped = options?.cityScoped !== false;
+  const effectiveCityId = cityScoped ? cityId : null;
   return useQuery({
-    queryKey: ["incidents", "recent", limit, cityId],
+    queryKey: ["incidents", "recent", limit, effectiveCityId, cityScoped],
     queryFn: async () => {
       const { data } = await api.get<T[]>("/api/incidents/recent", {
-        params: { limit, ...(cityId != null ? { cityId } : {}) },
+        params: {
+          limit,
+          ...(effectiveCityId != null ? { cityId: effectiveCityId } : {}),
+        },
       });
       return data;
     },
-    enabled: cityId != null,
+    enabled: cityScoped ? cityId != null : true,
   });
 }
 

@@ -113,6 +113,8 @@
 }
 
 .public-brand-mark {
+  position: relative;
+  isolation: isolate;
   display: flex;
   height: 2.75rem;
   width: 2.75rem;
@@ -120,11 +122,49 @@
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: var(--gradient-brand);
-  font-size: 1.125rem;
+  background: linear-gradient(
+    155deg,
+    var(--palette-900) 0%,
+    var(--palette-700) 42%,
+    var(--palette-500) 100%
+  );
+  font-size: 1.2rem;
   font-weight: 800;
+  line-height: 1;
   color: var(--on-primary);
-  box-shadow: var(--shadow-glow);
+  text-shadow: 0 1px 2px rgb(7 21 37 / 0.35);
+  box-shadow:
+    0 6px 18px rgb(7 21 37 / 0.24),
+    0 2px 8px rgb(29 90 148 / 0.2),
+    inset 0 1px 0 rgb(255 255 255 / 0.3);
+  transition:
+    transform var(--duration-normal) var(--ease-out-expo),
+    box-shadow var(--duration-normal) var(--ease-out-expo);
+}
+
+.public-brand-mark::before {
+  content: "";
+  position: absolute;
+  inset: 3px 9px auto;
+  z-index: 0;
+  height: 42%;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.5) 0%,
+    rgb(255 255 255 / 0.06) 55%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+a:hover .public-brand-mark,
+button:hover .public-brand-mark {
+  transform: scale(1.05);
+  box-shadow:
+    0 10px 24px rgb(7 21 37 / 0.28),
+    0 4px 14px rgb(45 116 184 / 0.32),
+    inset 0 1px 0 rgb(255 255 255 / 0.38);
 }
 
 .public-site-header--backdrop .public-brand-title-on-backdrop {
@@ -172,13 +212,13 @@
 }
 
 .public-btn-primary {
-  background: var(--primary);
+  background-image: var(--gradient-primary-btn);
   color: var(--on-primary);
-  box-shadow: var(--shadow-card);
+  box-shadow: var(--shadow-btn);
 }
 
 .public-btn-primary:hover {
-  background: var(--primary-hover);
+  background-image: var(--gradient-primary-btn-hover);
   box-shadow: var(--shadow-card-hover);
 }
 

@@ -26,6 +26,15 @@
     border-color var(--duration-normal) var(--ease-out-expo);
 }
 
+.site-header::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: var(--gradient-header-mesh);
+  opacity: 0.9;
+}
+
 .site-header[data-scrolled="true"] {
   box-shadow: var(--shadow-header-scrolled);
   border-bottom-color: rgb(255 255 255 / 0.14);
@@ -33,6 +42,8 @@
 
 /* Mobile: tools | brand — Desktop: tools | nav | brand */
 .site-header__inner {
+  position: relative;
+  z-index: 1;
   display: grid;
   height: 100%;
   align-items: center;

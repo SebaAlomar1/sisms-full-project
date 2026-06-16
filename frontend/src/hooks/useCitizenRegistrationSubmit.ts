@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { useForm } from "react-hook-form";
 import axios from "axios";
 import type { TFunction } from "i18next";
@@ -10,6 +11,7 @@ import { useAppDispatch } from "./useAppSelector";
 import { setCredentials } from "../store/authSlice";
 import { setSelectedCity, clearSelectedCity } from "../store/citySlice";
 import type { AuthUser } from "../types/auth";
+import { persistSessionCityToProfile } from "../api/sessionCity";
 import {
   applyCityAfterAuth,
   assertCityInList,
@@ -25,7 +27,6 @@ import {
   findCityById,
   findExistingCityFromFormInput,
 } from "../utils/existingCityConfirm";
-import { useSyncValidatedCityToForm } from "./useSyncValidatedCityToForm";
 
 export type CitizenRegisterForm = {
   fullName: string;
@@ -72,7 +73,10 @@ export function useCitizenRegistrationSubmit(t: TFunction, language: string) {
   });
 
   const { register, handleSubmit, formState, watch, setValue, getValues, trigger } = form;
-  useSyncValidatedCityToForm(setValue, getValues);
+
+  useEffect(() => {
+    dispatch(clearSelectedCity());
+  }, [dispatch]);
 
   const clearExistingCityConfirm = useCallback(() => {
     existingCityConfirmPendingRef.current = false;
@@ -106,7 +110,18 @@ export function useCitizenRegistrationSubmit(t: TFunction, language: string) {
         if (postAuthUserRef.current) {
           const user = postAuthUserRef.current;
           postAuthUserRef.current = null;
-          dispatch(setSelectedCity(Number(getValues().cityId)));
+          const sessionCityId = Number(getValues().cityId);
+          flushSync(() => {
+            dispatch(setSelectedCity(sessionCityId));
+          });
+          try {
+            await persistSessionCityToProfile(sessionCityId);
+          } catch {
+            /* non-blocking */
+          }
+          flushSync(() => {
+            dispatch(setCredentials({ user }));
+          });
           navigate(resolvePostLoginPath(user), { replace: true });
           return;
         }
@@ -144,15 +159,21 @@ export function useCitizenRegistrationSubmit(t: TFunction, language: string) {
         password: values.password,
         ...(isCityNotListed(values.cityId) ? {} : { cityId: Number(values.cityId) }),
       });
-      dispatch(setCredentials({ user: data.user }));
+
       const cityResult = await applyCityAfterAuth(values.cityId, values.requestedCityName);
       if (cityResult.pending) {
+        flushSync(() => {
+          dispatch(setCredentials({ user: data.user }));
+        });
         void qc.invalidateQueries({ queryKey: ["myCityRequestStatus"] });
         navigate("/login", { replace: true });
         return;
       }
 
       if (cityResult.matchedExisting) {
+        flushSync(() => {
+          dispatch(setCredentials({ user: data.user }));
+        });
         postAuthUserRef.current = data.user;
         const matchedCity =
           (await findCityById(qc, cityResult.sessionCityId)) ??
@@ -167,7 +188,17 @@ export function useCitizenRegistrationSubmit(t: TFunction, language: string) {
         return;
       }
 
-      dispatch(setSelectedCity(cityResult.sessionCityId));
+      flushSync(() => {
+        dispatch(setSelectedCity(cityResult.sessionCityId));
+      });
+      try {
+        await persistSessionCityToProfile(cityResult.sessionCityId);
+      } catch {
+        /* non-blocking */
+      }
+      flushSync(() => {
+        dispatch(setCredentials({ user: data.user }));
+      });
       navigate(resolvePostLoginPath(data.user), { replace: true });
     } catch (e) {
       setError(formatRegisterError(e, t));
@@ -209,9 +240,13 @@ export function useCitizenRegistrationSubmit(t: TFunction, language: string) {
     dispatch,
     onCityChange: (v: string) => {
       setValue("cityId", v, { shouldValidate: true, shouldDirty: true });
-      if (v.trim()) {
+      if (v.trim() && !isCityNotListed(v)) {
+        const id = Number(v);
+        if (Number.isFinite(id) && id > 0) {
+          dispatch(setSelectedCity(id));
+        }
         setCityValidationActive(false);
-      } else {
+      } else if (!v.trim()) {
         dispatch(clearSelectedCity());
       }
       clearExistingCityConfirm();

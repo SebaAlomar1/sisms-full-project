@@ -93,14 +93,17 @@ export class DashboardService {
   }
 
   /** KPIs + charts scoped to the signed-in employee or technician and selected city. */
-  async getRoleSummary(userId: string, role: Role, cityId: number) {
+  async getRoleSummary(userId: string, role: Role, cityId?: number) {
     if (role === "ADMIN") {
       throw new AppError(403, "Admin dashboard is at /api/system/dashboard");
     }
+    if (role === "EMPLOYEE" && cityId == null) {
+      throw new AppError(400, "cityId is required");
+    }
     const where: Prisma.IncidentWhereInput =
       role === "EMPLOYEE"
-        ? { creatorId: userId, cityId }
-        : { ...this.incidentWhereForUser(userId, role), cityId };
+        ? { creatorId: userId, cityId: cityId! }
+        : this.incidentWhereForUser(userId, role);
     const [totalIncidents, slaBreaches, avgResolutionDays, byStatus, trend14] = await Promise.all([
       this.analytics.countIncidents(where),
       this.analytics.countSlaBreaches(where),
@@ -110,7 +113,7 @@ export class DashboardService {
     ]);
     return {
       scope: role === "EMPLOYEE" ? ("employee" as const) : ("technician" as const),
-      cityId,
+      cityId: cityId ?? null,
       totalIncidents,
       slaBreaches,
       averageResolutionDays: avgResolutionDays,

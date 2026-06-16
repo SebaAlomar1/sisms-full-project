@@ -83,9 +83,9 @@ export function IncidentsListPage({ basePath, titleKey }: { basePath: string; ti
       priority: toolbar.priority,
       categoryId: toolbar.categoryId,
       sort: toolbar.sort,
-      ...(cityId != null ? { cityId } : {}),
+      ...(cityId != null && basePath !== "/tech" ? { cityId } : {}),
     }),
-    [page, toolbar, cityId]
+    [page, toolbar, cityId, basePath]
   );
 
   const { data, isLoading, isError, error } = useIncidentsPaged<IncidentListItem>(queryParams);
